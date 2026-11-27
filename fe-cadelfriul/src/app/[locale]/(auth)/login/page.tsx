@@ -33,7 +33,10 @@ function LoginForm() {
           : "/dashboard";
       router.push(target);
     } catch (err) {
-      if (err instanceof AuthError && err.status === 401) {
+      if (err instanceof AuthError && err.status < 500 && err.serverMessage) {
+        // Errori 4xx: mostra il messaggio del backend (es. "Invalid email or password")
+        setError(err.serverMessage);
+      } else if (err instanceof AuthError && err.status === 401) {
         setError("Invalid email or password.");
       } else {
         setError("Something went wrong. Please try again.");
