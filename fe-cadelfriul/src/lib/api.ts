@@ -69,6 +69,15 @@ export class AuthError extends Error {
     this.status = status;
     this.body = body;
   }
+
+  /** Messaggio d'errore inviato dal backend (campo "message" della risposta Spring), se presente. */
+  get serverMessage(): string | undefined {
+    if (this.body && typeof this.body === "object" && "message" in this.body) {
+      const message = (this.body as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim()) return message;
+    }
+    return undefined;
+  }
 }
 
 export function getToken(): string | undefined {
