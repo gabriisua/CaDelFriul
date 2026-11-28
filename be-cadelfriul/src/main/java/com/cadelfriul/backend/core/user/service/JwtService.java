@@ -3,17 +3,22 @@ package com.cadelfriul.backend.core.user.service;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Date;
 import java.util.Map;
 
 @Service
 public class JwtService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
 
     private final SecretKey secretKey;
     private final long expirationMs;
@@ -22,9 +27,18 @@ public class JwtService {
             @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.expiration:86400000}") long expirationMs
     ) {
-        byte[] keyBytes = secret.isBlank()
-                ? "kF8pL2mN4qR6sT9vX3zA7cE5bG1hJ0wY".getBytes(StandardCharsets.UTF_8)
-                : secret.getBytes(StandardCharsets.UTF_8);
+        byte[] keyBytes;
+        if (secret.isBlank()) {
+            // Nessuna chiave nel codice: senza JWT_SECRET ne genero una casuale (i token non sopravvivono al riavvio)
+            keyBytes = new byte[32];
+            new SecureRandom().nextBytes(keyBytes);
+            log.warn("JWT_SECRET non impostata: uso una chiave casuale temporanea. Impostala in produzione.");
+        } else {
+            keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+            if (keyBytes.length < 32) {
+                throw new IllegalStateException("JWT_SECRET deve essere lunga almeno 32 caratteri");
+            }
+        }
         this.secretKey = new SecretKeySpec(keyBytes, "HmacSHA256");
         this.expirationMs = expirationMs;
     }
