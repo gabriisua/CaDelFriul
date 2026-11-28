@@ -137,7 +137,12 @@ const ACTION_LABEL: Record<string, string> = {
             <section class="bg-brand-surface rounded-2xl border border-brand-border p-6 text-sm" aria-labelledby="pay-title">
               <h2 id="pay-title" class="text-lg font-semibold mb-3">Pagamento</h2>
               @let pm = paymentOf(o.paymentStatus);
-              <span [class]="'pill ' + pm.tone">{{ pm.label || 'Non disponibile' }}</span>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <span [class]="'pill ' + pm.tone">{{ pm.label || 'Non disponibile' }}</span>
+                @if (o.paymentStatus === 'COMPLETED') {
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="saving()" (click)="refund()">Rimborsa</button>
+                }
+              </div>
               @if (o.stripeSessionId) {
                 <p class="mt-3 text-xs text-brand-muted">Sessione Stripe</p>
                 <p class="font-mono text-xs break-all">{{ o.stripeSessionId }}</p>
@@ -191,13 +196,36 @@ export class OrderDetailComponent {
     return a.id === b.id || (a.street === b.street && a.houseNumber === b.houseNumber && a.zipCode === b.zipCode && a.city === b.city);
   }
 
+  async refund(): Promise<void> {
+    const o = this.order();
+    if (!o) return;
+    const shipped = o.status === OrderStatus.SHIPPED || o.status === OrderStatus.DELIVERED;
+    const ok = await this.ui.confirm(`Rimborsare l'ordine #${shortId(o.id)}?`,
+      `Rimborso totale di ${Number(o.totalAmount).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })} su Stripe a ${this.customer()}. `
+        + (shipped ? 'L\'ordine è già spedito: la merce non torna a magazzino.' : 'L\'ordine viene annullato e la merce torna a magazzino.'),
+      'Rimborsa', true);
+    if (!ok) return;
+    this.saving.set(true);
+    this.orderService.refund(o.id).subscribe({
+      next: (u) => {
+        this.order.set({ ...o, status: u.status, paymentStatus: u.paymentStatus });
+        this.saving.set(false);
+        this.ui.showSuccess('Rimborso eseguito.');
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.ui.showError(err?.error?.message && err.status !== 500 ? err.error.message : 'Rimborso non riuscito.');
+      },
+    });
+  }
+
   async changeStatus(status: OrderStatus): Promise<void> {
     const o = this.order();
     if (!o) return;
     const label = statusMeta(ORDER_STATUS, status).label.toLowerCase();
     const ok = status === OrderStatus.CANCELLED
       ? await this.ui.confirm(`Annullare l'ordine #${shortId(o.id)}?`,
-          `L'ordine di ${this.customer()} passerà ad "annullato". Il rimborso non è automatico: va fatto su Stripe.`, 'Annulla ordine', true)
+          `L'ordine di ${this.customer()} passerà ad "annullato" e la merce tornerà a magazzino. Per restituire i soldi usa "Rimborsa".`, 'Annulla ordine', true)
       : await this.ui.confirm(`Ordine #${shortId(o.id)}: ${label}?`, `Lo stato passerà a "${label}".`, this.actionLabel(status));
     if (!ok) return;
 

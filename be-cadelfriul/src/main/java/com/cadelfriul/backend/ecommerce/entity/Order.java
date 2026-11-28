@@ -43,6 +43,9 @@ public class Order {
     @Column(unique = true)
     private String stripeSessionId;
 
+    /** PaymentIntent Stripe del pagamento riuscito: serve per il rimborso. */
+    private String stripePaymentIntentId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "VARCHAR(255) DEFAULT 'PENDING'")
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
@@ -87,6 +90,9 @@ public class Order {
 
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+
+    public String getStripePaymentIntentId() { return stripePaymentIntentId; }
+    public void setStripePaymentIntentId(String stripePaymentIntentId) { this.stripePaymentIntentId = stripePaymentIntentId; }
 
     public String getStripeSessionId() { return stripeSessionId; }
     public void setStripeSessionId(String stripeSessionId) { this.stripeSessionId = stripeSessionId; }

@@ -19,6 +19,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
     Optional<Order> findByStripeSessionId(String stripeSessionId);
 
+    List<Order> findByStatusAndCreatedAtBefore(com.cadelfriul.backend.ecommerce.entity.OrderStatus status, java.time.LocalDateTime before);
+
     @Query("SELECT DISTINCT o FROM Order o " +
            "LEFT JOIN FETCH o.customer " +
            "LEFT JOIN FETCH o.shippingAddress " +

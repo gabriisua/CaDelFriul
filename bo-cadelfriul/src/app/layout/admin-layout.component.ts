@@ -97,7 +97,9 @@ export class AdminLayoutComponent {
 
   private readonly nav: NavItem[] = [
     { path: '/dashboard', label: 'Oggi', icon: 'home' },
+    { path: '/planning', label: 'Planning camere', icon: 'grid', superAdminOnly: true },
     { path: '/reservations', label: 'Prenotazioni', icon: 'calendar', superAdminOnly: true },
+    { path: '/bikes', label: 'Bici a noleggio', icon: 'bike' },
     { path: '/orders', label: 'Ordini', icon: 'bag', superAdminOnly: true },
     { path: '/rooms', label: 'Camere', icon: 'bed', superAdminOnly: true },
     { path: '/products', label: 'Prodotti', icon: 'box', superAdminOnly: true },

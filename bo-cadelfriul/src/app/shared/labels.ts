@@ -36,3 +36,26 @@ export function statusMeta(map: Record<string, StatusMeta>, status: string | nul
 export function shortId(id: string | null | undefined): string {
   return id ? id.slice(0, 8).toUpperCase() : '';
 }
+
+export const BIKE_TYPE: Record<string, string> = { GRAVEL: 'Gravel', ELECTRIC: 'Elettrica' };
+
+export const BIKE_STATUS: Record<string, StatusMeta> = {
+  AVAILABLE: { label: 'In rimessa', tone: 'success' },
+  IN_USE: { label: 'In uso', tone: 'info' },
+  MAINTENANCE: { label: 'In manutenzione', tone: 'danger' },
+  RETIRED: { label: 'Dismessa', tone: 'neutral' },
+};
+
+export const RENTAL_STATUS: Record<string, StatusMeta> = {
+  BOOKED: { label: 'Da consegnare', tone: 'gold' },
+  PICKED_UP: { label: 'In corso', tone: 'info' },
+  RETURNED: { label: 'Riconsegnata', tone: 'success' },
+  CANCELLED: { label: 'Annullato', tone: 'neutral' },
+};
+
+export const DEPOSIT_STATUS: Record<string, StatusMeta> = {
+  NOT_RECEIVED: { label: 'Cauzione non versata', tone: 'neutral' },
+  HELD: { label: 'Cauzione in cassa', tone: 'gold' },
+  RETURNED: { label: 'Cauzione restituita', tone: 'success' },
+  RETAINED: { label: 'Cauzione trattenuta per danni', tone: 'danger' },
+};

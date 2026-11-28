@@ -34,6 +34,14 @@ public class RoomReservation {
     @Column(nullable = false, columnDefinition = "VARCHAR(255) DEFAULT 'PENDING'")
     private ReservationStatus status;
 
+    /** Sessione di checkout Stripe e pagamento collegato: servono per il rimborso. */
+    private String stripeSessionId;
+
+    private String stripePaymentIntentId;
+
+    /** Valorizzato quando l'importo è stato rimborsato su Stripe. */
+    private LocalDateTime refundedAt;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -65,6 +73,15 @@ public class RoomReservation {
 
     public ReservationStatus getStatus() { return status; }
     public void setStatus(ReservationStatus status) { this.status = status; }
+
+    public String getStripeSessionId() { return stripeSessionId; }
+    public void setStripeSessionId(String stripeSessionId) { this.stripeSessionId = stripeSessionId; }
+
+    public String getStripePaymentIntentId() { return stripePaymentIntentId; }
+    public void setStripePaymentIntentId(String stripePaymentIntentId) { this.stripePaymentIntentId = stripePaymentIntentId; }
+
+    public LocalDateTime getRefundedAt() { return refundedAt; }
+    public void setRefundedAt(LocalDateTime refundedAt) { this.refundedAt = refundedAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
 

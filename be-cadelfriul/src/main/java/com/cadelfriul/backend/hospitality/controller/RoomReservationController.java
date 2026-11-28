@@ -47,6 +47,7 @@ public class RoomReservationController {
                     dto.getRoom().getName(),
                     dto.getTotalPrice());
             dto.setStripeCheckoutUrl(session.getUrl());
+            roomReservationService.attachCheckoutSession(dto.getId(), session.getId());
         } catch (StripeException e) {
             roomReservationService.cancelReservation(dto.getId());
             throw new RuntimeException("Failed to create Stripe checkout session: " + e.getMessage());
@@ -77,5 +78,12 @@ public class RoomReservationController {
             @PathVariable UUID id,
             @Valid @RequestBody ReservationStatusUpdateRequest request) {
         return ResponseEntity.ok(roomReservationService.updateReservationStatus(id, request.status()));
+    }
+
+    @PostMapping("/{id}/refund")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Rimborso totale su Stripe e annullamento (admin)")
+    public ResponseEntity<RoomReservationResponseDTO> refundReservation(@PathVariable UUID id) {
+        return ResponseEntity.ok(roomReservationService.refundReservation(id));
     }
 }

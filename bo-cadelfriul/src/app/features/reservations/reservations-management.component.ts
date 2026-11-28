@@ -82,11 +82,19 @@ type View = 'upcoming' | 'pending' | 'past' | 'cancelled' | 'all';
                   <td class="px-5 py-3 whitespace-nowrap">{{ r.room.name }}</td>
                   <td class="px-5 py-3 whitespace-nowrap">{{ r.customerEmail }}</td>
                   <td class="px-5 py-3 whitespace-nowrap text-right num font-medium">{{ r.totalPrice | currency: 'EUR' }}</td>
-                  <td class="px-5 py-3 whitespace-nowrap"><span [class]="'pill ' + m.tone">{{ m.label }}</span></td>
+                  <td class="px-5 py-3 whitespace-nowrap">
+                    <span [class]="'pill ' + m.tone">{{ m.label }}</span>
+                    @if (r.refundedAt) { <span class="pill ml-1">Rimborsata</span> }
+                  </td>
                   <td class="px-5 py-3 whitespace-nowrap text-right">
                     @if (busyId() === r.id) {
                       <span class="text-xs text-brand-muted">Salvataggio…</span>
-                    } @else if (r.checkOutDate >= today) {
+                    } @else {
+                    @if (r.paidOnline && !r.refundedAt) {
+                      <button type="button" (click)="refund(r)"
+                        class="mr-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-brand-border hover:bg-brand-bg">Rimborsa</button>
+                    }
+                    @if (r.checkOutDate >= today) {
                       @if (r.status === 'PENDING') {
                         <button type="button" (click)="setStatus(r, 'CONFIRMED')"
                           class="px-3 py-1.5 text-xs font-medium rounded-lg border border-brand-border hover:bg-brand-bg">Conferma</button>
@@ -95,6 +103,7 @@ type View = 'upcoming' | 'pending' | 'past' | 'cancelled' | 'all';
                         <button type="button" (click)="setStatus(r, 'CANCELLED')"
                           class="ml-1 px-3 py-1.5 text-xs font-medium rounded-lg text-brand-destructive hover:bg-[var(--state-danger-bg)]">Annulla</button>
                       }
+                    }
                     }
                   </td>
                 </tr>
@@ -172,6 +181,25 @@ export class ReservationsManagementComponent {
       error: (err) => {
         this.error.set(err?.status === 403 ? 'Il tuo ruolo non può vedere le prenotazioni.' : 'Non è stato possibile caricare le prenotazioni.');
         this.loading.set(false);
+      },
+    });
+  }
+
+  async refund(r: AdminRoomReservationResponse): Promise<void> {
+    const ok = await this.ui.confirm('Rimborsare la prenotazione?',
+      `Rimborso totale di ${r.totalPrice.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })} su Stripe a ${r.customerEmail}. La prenotazione viene annullata e la camera torna libera.`,
+      'Rimborsa', true);
+    if (!ok) return;
+    this.busyId.set(r.id);
+    this.reservationService.refund(r.id).subscribe({
+      next: (u) => {
+        this.reservations.update((list) => list.map((x) => (x.id === u.id ? { ...x, ...u, room: x.room } : x)));
+        this.busyId.set(null);
+        this.ui.showSuccess('Rimborso eseguito e prenotazione annullata.');
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.ui.showError(err?.error?.message && err.status !== 500 ? err.error.message : 'Rimborso non riuscito.');
       },
     });
   }

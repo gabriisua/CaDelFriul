@@ -387,3 +387,68 @@ export async function setDefaultShipping(
     }
   );
 }
+
+// ---------------------------------------------------------------- Noleggio bici
+export type BikeType = "GRAVEL" | "ELECTRIC";
+
+export interface BikeRate {
+  type: BikeType;
+  displayName: string;
+  description: string | null;
+  pricePerDay: number;
+  depositAmount: number;
+  imageUrl: string | null;
+  fleetSize: number;
+}
+
+export interface BikeAvailability {
+  type: BikeType;
+  fleetSize: number;
+  days: { date: string; available: number }[];
+}
+
+export interface BikeRental {
+  id: string;
+  reservationId: string;
+  roomName: string;
+  type: BikeType;
+  bikeLabel: string | null;
+  startDate: string;
+  endDate: string;
+  days: number;
+  pricePerDay: number;
+  totalPrice: number;
+  depositAmount: number;
+  status: "BOOKED" | "PICKED_UP" | "RETURNED" | "CANCELLED";
+  paid: boolean;
+}
+
+export async function fetchBikeRates(): Promise<BikeRate[]> {
+  return apiFetch<BikeRate[]>("/api/bikes/rates");
+}
+
+export async function fetchBikeAvailability(type: BikeType, from: string, to: string): Promise<BikeAvailability> {
+  return apiFetch<BikeAvailability>(`/api/bikes/availability?type=${type}&from=${from}&to=${to}`);
+}
+
+export async function fetchMyBikeRentals(): Promise<BikeRental[]> {
+  return apiFetch<BikeRental[]>("/api/bike-rentals/me");
+}
+
+export async function bookBikes(body: {
+  reservationId: string;
+  type: BikeType;
+  startDate: string;
+  endDate: string;
+  quantity: number;
+}): Promise<BikeRental[]> {
+  return apiFetch<BikeRental[]>("/api/bike-rentals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function cancelBikeRental(id: string): Promise<BikeRental> {
+  return apiFetch<BikeRental>(`/api/bike-rentals/${id}/cancel`, { method: "POST" });
+}

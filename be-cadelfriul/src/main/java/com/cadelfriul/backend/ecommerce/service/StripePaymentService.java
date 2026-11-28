@@ -1,5 +1,8 @@
 package com.cadelfriul.backend.ecommerce.service;
 
+import com.stripe.model.Refund;
+import com.stripe.param.RefundCreateParams;
+
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
 import com.stripe.param.checkout.SessionCreateParams;
@@ -11,6 +14,23 @@ import java.util.UUID;
 
 @Service
 public class StripePaymentService {
+
+    /**
+     * Rimborso totale di un pagamento. Se non si conosce il PaymentIntent lo ricava dalla
+     * sessione di checkout. Restituisce l'id del rimborso Stripe.
+     */
+    public String refund(String paymentIntentId, String checkoutSessionId) throws StripeException {
+        String pi = paymentIntentId;
+        if ((pi == null || pi.isBlank()) && checkoutSessionId != null && !checkoutSessionId.isBlank()) {
+            pi = Session.retrieve(checkoutSessionId).getPaymentIntent();
+        }
+        if (pi == null || pi.isBlank()) {
+            throw new IllegalStateException("Nessun pagamento Stripe collegato: impossibile rimborsare.");
+        }
+        Refund refund = Refund.create(RefundCreateParams.builder().setPaymentIntent(pi).build());
+        return refund.getId();
+    }
+
 
     public Session createCheckoutSession(Order order) throws StripeException {
         SessionCreateParams params = SessionCreateParams.builder()

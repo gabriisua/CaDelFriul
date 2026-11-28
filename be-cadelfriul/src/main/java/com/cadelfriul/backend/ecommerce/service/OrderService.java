@@ -17,6 +17,9 @@ import com.cadelfriul.backend.ecommerce.repository.ProductRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.cadelfriul.backend.ecommerce.entity.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -65,7 +68,7 @@ public class OrderService {
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (OrderItemRequest itemRequest : request.getItems()) {
-            Product product = productRepository.findById(itemRequest.getProductId())
+            Product product = productRepository.findByIdForUpdate(itemRequest.getProductId())
                     .orElseThrow(() -> new RuntimeException("Product not found with id: " + itemRequest.getProductId()));
 
             if (!product.isAvailable()) {
@@ -142,9 +145,68 @@ public class OrderService {
     public OrderResponse updateOrderStatus(UUID orderId, OrderStatus status) {
         Order order = orderRepository.findByIdWithDetails(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));
-        order.setStatus(status);
+        if (status == OrderStatus.CANCELLED) {
+            cancelAndRestock(order);
+        } else {
+            order.setStatus(status);
+        }
         Order savedOrder = orderRepository.save(order);
         return toResponse(savedOrder);
+    }
+
+    /**
+     * Annulla l'ordine e rimette a magazzino i pezzi, una sola volta (idempotente).
+     * Lo stock viene scalato alla creazione dell'ordine: senza questo, ogni carrello abbandonato
+     * o ordine annullato toglieva merce dal negozio per sempre.
+     */
+    public void cancelAndRestock(Order order) {
+        if (order.getStatus() == OrderStatus.CANCELLED) return;
+        for (OrderItem item : order.getItems()) {
+            productRepository.findByIdForUpdate(item.getProduct().getId()).ifPresent(p ->
+                    p.setStockQuantity(p.getStockQuantity() + item.getQuantity()));
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        if (order.getPaymentStatus() == PaymentStatus.PENDING) order.setPaymentStatus(PaymentStatus.FAILED);
+    }
+
+    /** Checkout Stripe scaduto o abbandonato: l'ordine non pagato viene annullato e lo stock ripristinato. */
+    public void expireUnpaidOrder(String stripeSessionId) {
+        orderRepository.findByStripeSessionId(stripeSessionId).ifPresent(order -> {
+            if (order.getStatus() == OrderStatus.PENDING) {
+                cancelAndRestock(order);
+                orderRepository.save(order);
+            }
+        });
+    }
+
+    /** Ordini rimasti non pagati oltre le 24 ore (durata massima di una sessione Stripe). */
+    public int cancelStaleUnpaidOrders() {
+        List<Order> stale = orderRepository.findByStatusAndCreatedAtBefore(OrderStatus.PENDING, java.time.LocalDateTime.now().minusHours(24));
+        stale.forEach(o -> { cancelAndRestock(o); orderRepository.save(o); });
+        return stale.size();
+    }
+
+    /** Rimborso totale su Stripe dal backoffice; l'ordine viene annullato e la merce torna a magazzino. */
+    public OrderResponse refundOrder(UUID orderId, StripePaymentService stripe) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ordine non trovato"));
+        if (order.getPaymentStatus() == PaymentStatus.REFUNDED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "L'ordine è già stato rimborsato.");
+        }
+        if (order.getPaymentStatus() != PaymentStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "L'ordine non risulta pagato: non c'è nulla da rimborsare.");
+        }
+        try {
+            stripe.refund(order.getStripePaymentIntentId(), order.getStripeSessionId());
+        } catch (com.stripe.exception.StripeException | IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Stripe ha rifiutato il rimborso: " + e.getMessage());
+        }
+        // Se è già stato spedito la merce non è a magazzino: si annulla solo se non ancora spedito
+        if (order.getStatus() != OrderStatus.SHIPPED && order.getStatus() != OrderStatus.DELIVERED) {
+            cancelAndRestock(order);
+        }
+        order.setPaymentStatus(PaymentStatus.REFUNDED);
+        return toResponse(orderRepository.save(order));
     }
 
     private OrderResponse toResponse(Order order) {

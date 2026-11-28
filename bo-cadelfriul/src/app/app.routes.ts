@@ -77,6 +77,18 @@ export const routes: Routes = [
             (m) => m.RoomsComponent,
           ),
       },
+      {
+        path: 'planning',
+        data: { title: 'Planning camere' },
+        loadComponent: () =>
+          import('./features/planning/planning.component').then((m) => m.PlanningComponent),
+      },
+      {
+        path: 'bikes',
+        data: { title: 'Bici a noleggio' },
+        loadComponent: () =>
+          import('./features/bikes/bikes.component').then((m) => m.BikesComponent),
+      },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },

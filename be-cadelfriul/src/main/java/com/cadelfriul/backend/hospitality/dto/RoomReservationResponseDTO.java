@@ -20,6 +20,9 @@ public class RoomReservationResponseDTO {
     private final ReservationStatus status;
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
+    /** true se c'è un pagamento online collegato (rimborsabile dal backoffice) */
+    private final boolean paidOnline;
+    private final LocalDateTime refundedAt;
     private String stripeCheckoutUrl;
 
     public RoomReservationResponseDTO(RoomReservation reservation) {
@@ -33,6 +36,8 @@ public class RoomReservationResponseDTO {
         this.status = reservation.getStatus();
         this.createdAt = reservation.getCreatedAt();
         this.updatedAt = reservation.getUpdatedAt();
+        this.paidOnline = reservation.getStripePaymentIntentId() != null;
+        this.refundedAt = reservation.getRefundedAt();
     }
 
     public UUID getId() { return id; }
@@ -45,6 +50,8 @@ public class RoomReservationResponseDTO {
     public ReservationStatus getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public boolean isPaidOnline() { return paidOnline; }
+    public LocalDateTime getRefundedAt() { return refundedAt; }
     public String getStripeCheckoutUrl() { return stripeCheckoutUrl; }
     public void setStripeCheckoutUrl(String stripeCheckoutUrl) { this.stripeCheckoutUrl = stripeCheckoutUrl; }
 }

@@ -15,6 +15,10 @@ export class OrderService {
     return this.api.get<Order>(`/orders/${id}`);
   }
 
+  refund(id: string): Observable<Order> {
+    return this.api.post<Order>(`/orders/${id}/refund`, {});
+  }
+
   updateOrderStatus(id: string, status: string): Observable<Order> {
     return this.api.put<Order>(`/orders/${id}/status`, { status });
   }

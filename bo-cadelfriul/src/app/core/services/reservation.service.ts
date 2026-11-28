@@ -20,6 +20,10 @@ export class ReservationService {
       .pipe(map((page) => page.content));
   }
 
+  refund(id: string): Observable<AdminRoomReservationResponse> {
+    return this.http.post<AdminRoomReservationResponse>(`${this.baseUrl}/${id}/refund`, {});
+  }
+
   updateReservationStatus(id: string, status: AdminRoomReservationStatus): Observable<AdminRoomReservationResponse> {
     // Il backend si aspetta { "status": "..." } (ReservationStatusUpdateRequest):
     // prima veniva inviata la sola stringa e la richiesta falliva sempre con 400.

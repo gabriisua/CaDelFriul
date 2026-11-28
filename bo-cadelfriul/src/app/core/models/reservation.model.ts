@@ -11,6 +11,9 @@ export interface AdminRoomReservationResponse {
   status: AdminRoomReservationStatus;
   createdAt: string;
   updatedAt?: string;
+  /** C'è un pagamento online Stripe collegato (rimborsabile dal backoffice) */
+  paidOnline?: boolean;
+  refundedAt?: string | null;
 }
 
 export interface AdminReservationPage {

@@ -4,6 +4,7 @@ import com.cadelfriul.backend.ecommerce.entity.Order;
 import com.cadelfriul.backend.ecommerce.entity.OrderStatus;
 import com.cadelfriul.backend.ecommerce.entity.PaymentStatus;
 import com.cadelfriul.backend.ecommerce.repository.OrderRepository;
+import com.cadelfriul.backend.ecommerce.service.OrderService;
 import com.cadelfriul.backend.hospitality.service.RoomReservationService;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
@@ -27,13 +28,16 @@ public class StripeWebhookController {
 
     private final OrderRepository orderRepository;
     private final RoomReservationService roomReservationService;
+    private final OrderService orderService;
 
     @Value("${stripe.webhook.secret}")
     private String webhookSecret;
 
-    public StripeWebhookController(OrderRepository orderRepository, RoomReservationService roomReservationService) {
+    public StripeWebhookController(OrderRepository orderRepository, RoomReservationService roomReservationService,
+                                   OrderService orderService) {
         this.orderRepository = orderRepository;
         this.roomReservationService = roomReservationService;
+        this.orderService = orderService;
     }
 
     @PostMapping("/stripe")
@@ -49,7 +53,7 @@ public class StripeWebhookController {
                 if (session != null) {
                     UUID reservationId = extractReservationId(session);
                     if (reservationId != null) {
-                        boolean ok = roomReservationService.confirmReservationIfAvailable(reservationId);
+                        boolean ok = roomReservationService.confirmAfterPayment(reservationId, session.getPaymentIntent()) != RoomReservationService.ConfirmOutcome.NOT_FOUND;
                         if (!ok) {
                             log.warn("Reservation not found for webhook: {}", reservationId);
                         }
@@ -61,6 +65,7 @@ public class StripeWebhookController {
                                 .ifPresentOrElse(order -> {
                                     order.setPaymentStatus(PaymentStatus.COMPLETED);
                                     order.setStatus(OrderStatus.PAID);
+                                    order.setStripePaymentIntentId(session.getPaymentIntent());
                                     orderRepository.save(order);
                                     log.info("Order {} marked as PAID", order.getId());
                                 }, () -> log.warn("No order found for Stripe session: {}", sessionId));
@@ -78,6 +83,9 @@ public class StripeWebhookController {
                         if (!ok) {
                             log.warn("Reservation not found for webhook: {}", reservationId);
                         }
+                    } else {
+                        // Checkout dell'ordine scaduto: annullo e rimetto a magazzino
+                        orderService.expireUnpaidOrder(session.getId());
                     }
                 } else {
                     log.error("Impossibile deserializzare l'oggetto Session nemmeno forzando l'operazione.");

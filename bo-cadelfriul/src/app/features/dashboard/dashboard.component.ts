@@ -11,6 +11,7 @@ import { Order } from '../../core/models/order.model';
 import { AdminRoomReservationResponse } from '../../core/models/reservation.model';
 import { Room } from '../../core/models/room.model';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { BikeTodayComponent } from './bike-today.component';
 import { ORDER_STATUS, shortId, statusMeta } from '../../shared/labels';
 import { customerName, isoDay, nights } from '../../shared/format';
 
@@ -20,7 +21,7 @@ type Block<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'erro
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, IconComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, IconComponent, BikeTodayComponent],
   template: `
     <div class="max-w-6xl">
       <header class="mb-8">
@@ -40,6 +41,7 @@ type Block<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'erro
             Prenotazioni, ordini e camere sono visibili solo agli amministratori. Chiedi a un amministratore di abilitare il tuo ruolo se ti servono.
           </p>
         </div>
+        <div class="max-w-xl mt-6"><app-bike-today /></div>
       } @else {
         <div class="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start [&>*]:min-w-0">
 
@@ -163,6 +165,8 @@ type Block<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'erro
                 }
               }
             </section>
+
+            <app-bike-today />
 
             <!-- ============ Da controllare ============ -->
             <section class="rounded-2xl bg-brand-surface border border-brand-border px-6 py-5" aria-labelledby="check-title">

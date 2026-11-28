@@ -3,6 +3,7 @@ package com.cadelfriul.backend.core.seed;
 import com.cadelfriul.backend.core.user.entity.*;
 import com.cadelfriul.backend.ecommerce.entity.*;
 import com.cadelfriul.backend.hospitality.entity.ReservationStatus;
+import com.cadelfriul.backend.mobility.entity.*;
 import com.cadelfriul.backend.hospitality.entity.Room;
 import com.cadelfriul.backend.hospitality.entity.RoomReservation;
 import jakarta.persistence.EntityManager;
@@ -61,6 +62,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Long products = em.createQuery("select count(p) from Product p", Long.class).getSingleResult();
         if (products > 0) {
             log.info("Seed demo saltato: il database contiene già dei prodotti.");
+            seedBikesIfMissing();
             return;
         }
         String hash = passwordEncoder.encode(DEMO_PASSWORD);
@@ -76,6 +78,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         seedAdminLogs(admins);
         em.flush();
         backdate();
+        seedBikesIfMissing();
 
         log.info("Seed demo completato: {} prodotti, {} clienti, {} ordini, {} camere, {} prenotazioni. Password account demo: {}",
                 catalog.size(), customers.size(), orders, rooms.size(), bookings, DEMO_PASSWORD);
@@ -303,6 +306,82 @@ public class DemoDataSeeder implements ApplicationRunner {
         return count;
     }
 
+    // ------------------------------------------------------------------ BICI
+    /** Tariffe, flotta e qualche noleggio legato ai soggiorni confermati. Parte anche su un DB già popolato. */
+    private void seedBikesIfMissing() {
+        Long existing = em.createQuery("select count(r) from BikeRate r", Long.class).getSingleResult();
+        if (existing > 0) return;
+
+        BikeRate gravel = new BikeRate(BikeType.GRAVEL, "Gravel",
+                "Telaio leggero e gomme scolpite per le strade bianche tra i vigneti del Collio. Per chi pedala volentieri.",
+                new BigDecimal("35.00"), new BigDecimal("200.00"), null);
+        BikeRate electric = new BikeRate(BikeType.ELECTRIC, "Bici elettrica",
+                "Pedalata assistita per salire sulle colline senza fatica: ideale per tutti, anche per chi non è allenato.",
+                new BigDecimal("25.00"), new BigDecimal("150.00"), null);
+        em.persist(gravel);
+        em.persist(electric);
+
+        List<Bike> fleet = new ArrayList<>();
+        String[][] spec = {
+                {"GRAVEL", "Gravel 01", "GRV-2024-0101", "M", "420"},
+                {"GRAVEL", "Gravel 02", "GRV-2024-0102", "L", "980"},
+                {"GRAVEL", "Gravel 03", "GRV-2024-0103", "S", "150"},
+                {"ELECTRIC", "Elettrica 01", "EBK-2023-0201", "M", "1310"},
+                {"ELECTRIC", "Elettrica 02", "EBK-2023-0202", "M", "640"},
+                {"ELECTRIC", "Elettrica 03", "EBK-2023-0203", "L", "220"},
+                {"ELECTRIC", "Elettrica 04", "EBK-2024-0204", "S", "90"},
+                {"ELECTRIC", "Elettrica 05", "EBK-2024-0205", "L", "1750"},
+        };
+        for (String[] b : spec) {
+            Bike bike = new Bike();
+            bike.setType(BikeType.valueOf(b[0]));
+            bike.setLabel(b[1]);
+            bike.setFrameNumber(b[2]);
+            bike.setSize(b[3]);
+            int km = Integer.parseInt(b[4]);
+            bike.setTotalKm(km);
+            bike.setKmSinceService(km % 1000);
+            bike.setDaysSinceService(rnd.nextInt(40));
+            bike.setLastServiceDate(LocalDate.now().minusDays(bike.getDaysSinceService()));
+            em.persist(bike);
+            fleet.add(bike);
+        }
+        // Una elettrica ferma in officina, una gravel vicina alla soglia km
+        Bike broken = fleet.get(7);
+        broken.setStatus(BikeStatus.MAINTENANCE);
+        em.persist(new BikeMaintenance(broken, MaintenanceType.DAMAGE, "Danno alla riconsegna: freno posteriore che fischia, raggio piegato", null, "reception@demo.local"));
+        fleet.get(1).setKmSinceService(960);
+
+        // Noleggi sui soggiorni confermati in corso o in arrivo nei prossimi 10 giorni
+        LocalDate today = LocalDate.now();
+        List<RoomReservation> stays = em.createQuery(
+                "select r from RoomReservation r where r.status = :st and r.checkOutDate >= :today and r.checkInDate <= :limit order by r.checkInDate",
+                RoomReservation.class)
+                .setParameter("st", ReservationStatus.CONFIRMED)
+                .setParameter("today", today)
+                .setParameter("limit", today.plusDays(10))
+                .getResultList();
+        int i = 0;
+        for (RoomReservation stay : stays) {
+            if (i >= 4) break;
+            BikeRate rate = i % 2 == 0 ? electric : gravel;
+            LocalDate start = stay.getCheckInDate().isBefore(today) ? today : stay.getCheckInDate();
+            LocalDate end = start.plusDays(Math.min(2, java.time.temporal.ChronoUnit.DAYS.between(start, stay.getCheckOutDate())));
+            BikeRental r = new BikeRental();
+            r.setReservation(stay);
+            r.setUserId(stay.getUserId());
+            r.setType(rate.getType());
+            r.setStartDate(start);
+            r.setEndDate(end);
+            r.setPricePerDay(rate.getPricePerDay());
+            r.setTotalPrice(rate.getPricePerDay().multiply(BigDecimal.valueOf(r.getDays())));
+            r.setDepositAmount(rate.getDepositAmount());
+            em.persist(r);
+            i++;
+        }
+        log.info("Seed bici completato: 2 tariffe, {} bici, {} noleggi", fleet.size(), i);
+    }
+
     // ------------------------------------------------------------------ LOG
     private void seedAdminLogs(List<Admin> admins) {
         Admin sa = admins.get(0), rec = admins.get(1);
@@ -317,7 +396,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private void backdate() {
         jdbc.update("update customers set registration_date = now() - (random() * interval '365 days')");
         jdbc.update("update orders set created_at = now() - (random() * interval '120 days') where status <> 'PENDING'");
-        jdbc.update("update orders set created_at = now() - (random() * interval '2 days') where status = 'PENDING'");
+        jdbc.update("update orders set created_at = now() - (random() * interval '6 hours') where status = 'PENDING'");
         jdbc.update("update room_reservations set created_at = check_in_date - (interval '1 day' * (5 + floor(random() * 40))), updated_at = check_in_date - (interval '1 day' * 3) where status <> 'PENDING'");
         jdbc.update("update room_reservations set created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour' where created_at > now()");
         jdbc.update("update customer_logs set \"timestamp\" = now() - (random() * interval '200 days')");

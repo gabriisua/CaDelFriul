@@ -3,6 +3,7 @@ package com.cadelfriul.backend.ecommerce.controller;
 import com.cadelfriul.backend.ecommerce.dto.OrderResponse;
 import com.cadelfriul.backend.ecommerce.dto.OrderStatusUpdateRequest;
 import com.cadelfriul.backend.ecommerce.service.OrderService;
+import com.cadelfriul.backend.ecommerce.service.StripePaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,9 +21,17 @@ import java.util.UUID;
 public class AdminOrderController {
 
     private final OrderService orderService;
+    private final StripePaymentService stripePaymentService;
 
-    public AdminOrderController(OrderService orderService) {
+    public AdminOrderController(OrderService orderService, StripePaymentService stripePaymentService) {
         this.orderService = orderService;
+        this.stripePaymentService = stripePaymentService;
+    }
+
+    @PostMapping("/{id}/refund")
+    @Operation(summary = "Rimborso totale su Stripe", description = "Rimborsa l'ordine; se non ancora spedito lo annulla e rimette la merce a magazzino")
+    public ResponseEntity<OrderResponse> refundOrder(@PathVariable UUID id) {
+        return ResponseEntity.ok(orderService.refundOrder(id, stripePaymentService));
     }
 
     @GetMapping

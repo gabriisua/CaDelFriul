@@ -8,6 +8,10 @@ import com.cadelfriul.backend.hospitality.entity.Room;
 import com.cadelfriul.backend.hospitality.entity.RoomReservation;
 import com.cadelfriul.backend.hospitality.repository.RoomReservationRepository;
 import com.cadelfriul.backend.hospitality.repository.RoomRepository;
+import com.cadelfriul.backend.hospitality.event.ReservationCancelledEvent;
+import com.cadelfriul.backend.ecommerce.service.StripePaymentService;
+import com.stripe.exception.StripeException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -38,10 +42,22 @@ public class RoomReservationService {
 
     private final RoomReservationRepository roomReservationRepository;
     private final RoomRepository roomRepository;
+    private final StripePaymentService stripePaymentService;
+    private final ApplicationEventPublisher events;
 
-    public RoomReservationService(RoomReservationRepository roomReservationRepository, RoomRepository roomRepository) {
+    public RoomReservationService(RoomReservationRepository roomReservationRepository, RoomRepository roomRepository,
+                                  StripePaymentService stripePaymentService, ApplicationEventPublisher events) {
         this.roomReservationRepository = roomReservationRepository;
         this.roomRepository = roomRepository;
+        this.stripePaymentService = stripePaymentService;
+        this.events = events;
+    }
+
+    /** Esito della conferma dopo il pagamento. */
+    public enum ConfirmOutcome { CONFIRMED, CONFLICT_REFUNDED, CONFLICT_REFUND_FAILED, NOT_FOUND }
+
+    private LocalDateTime pendingSince() {
+        return LocalDateTime.now().minusMinutes(EXPIRED_PENDING_THRESHOLD_MINUTES);
     }
 
     public RoomReservationResponseDTO createReservation(RoomReservationRequestDTO request, String userId) {
@@ -49,18 +65,21 @@ public class RoomReservationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check-out date must be after check-in date");
         }
 
-        List<RoomReservation> overlaps = roomReservationRepository.findOverlappingReservations(
-                request.getRoomId(),
+        // Blocco la camera: due richieste contemporanee sulle stesse date vengono serializzate
+        Room room = roomRepository.findByIdForUpdate(request.getRoomId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found with id: " + request.getRoomId()));
+
+        List<RoomReservation> overlaps = roomReservationRepository.findBlockingReservations(
+                room.getId(),
                 request.getCheckInDate(),
-                request.getCheckOutDate()
+                request.getCheckOutDate(),
+                pendingSince(),
+                new UUID(0L, 0L)
         );
 
         if (!overlaps.isEmpty()) {
             throw new RoomNotAvailableException("Room is not available for the selected dates");
         }
-
-        Room room = roomRepository.findById(request.getRoomId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found with id: " + request.getRoomId()));
 
         if (room.isArchived()) {
             throw new RoomNotAvailableException("Room is not available for the selected dates");
@@ -133,15 +152,65 @@ public class RoomReservationService {
         RoomReservation reservation = roomReservationRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found with id: " + id));
 
+        if (status == ReservationStatus.CONFIRMED && reservation.getStatus() != ReservationStatus.CONFIRMED) {
+            roomRepository.findByIdForUpdate(reservation.getRoom().getId());
+            boolean taken = !roomReservationRepository.findBlockingReservations(
+                    reservation.getRoom().getId(), reservation.getCheckInDate(), reservation.getCheckOutDate(),
+                    pendingSince(), reservation.getId()).isEmpty();
+            if (taken) {
+                throw new RoomNotAvailableException("La camera è già occupata in queste date: non si può confermare.");
+            }
+        }
+
+        boolean cancelling = status == ReservationStatus.CANCELLED && reservation.getStatus() != ReservationStatus.CANCELLED;
         reservation.setStatus(status);
         reservation.setUpdatedAt(LocalDateTime.now());
         roomReservationRepository.save(reservation);
+        if (cancelling) events.publishEvent(new ReservationCancelledEvent(reservation.getId()));
+        return new RoomReservationResponseDTO(reservation);
+    }
+
+    public void attachCheckoutSession(UUID reservationId, String sessionId) {
+        roomReservationRepository.findById(reservationId).ifPresent(r -> {
+            r.setStripeSessionId(sessionId);
+            roomReservationRepository.save(r);
+        });
+    }
+
+    /**
+     * Rimborso totale su Stripe dal backoffice. La prenotazione viene anche annullata
+     * (libera la camera). Errore 409 se non c'è un pagamento online o se è già rimborsata.
+     */
+    public RoomReservationResponseDTO refundReservation(UUID id) {
+        RoomReservation reservation = roomReservationRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prenotazione non trovata"));
+        if (reservation.getRefundedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La prenotazione è già stata rimborsata.");
+        }
+        if (reservation.getStripePaymentIntentId() == null && reservation.getStripeSessionId() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nessun pagamento online collegato: il rimborso va gestito a mano.");
+        }
+        try {
+            stripePaymentService.refund(reservation.getStripePaymentIntentId(), reservation.getStripeSessionId());
+        } catch (StripeException | IllegalStateException e) {
+            log.warn("Rimborso della prenotazione {} non riuscito: {}", id, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Stripe ha rifiutato il rimborso: " + e.getMessage());
+        }
+        boolean cancelling = reservation.getStatus() != ReservationStatus.CANCELLED;
+        reservation.setRefundedAt(LocalDateTime.now());
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        reservation.setUpdatedAt(LocalDateTime.now());
+        roomReservationRepository.save(reservation);
+        if (cancelling) events.publishEvent(new ReservationCancelledEvent(reservation.getId()));
         return new RoomReservationResponseDTO(reservation);
     }
 
     public boolean cancelReservation(UUID reservationId) {
         return roomReservationRepository.findById(reservationId)
                 .map(reservation -> {
+                    if (reservation.getStatus() != ReservationStatus.CANCELLED) {
+                        events.publishEvent(new ReservationCancelledEvent(reservation.getId()));
+                    }
                     reservation.setStatus(ReservationStatus.CANCELLED);
                     reservation.setUpdatedAt(LocalDateTime.now());
                     roomReservationRepository.save(reservation);
@@ -150,28 +219,46 @@ public class RoomReservationService {
                 .orElse(false);
     }
 
+    /** Compatibilità: conferma senza PaymentIntent noto. */
     public boolean confirmReservationIfAvailable(UUID reservationId) {
-        return roomReservationRepository.findById(reservationId)
-                .map(reservation -> {
-                    List<RoomReservation> overlaps = roomReservationRepository.findOverlappingReservations(
-                            reservation.getRoom().getId(),
-                            reservation.getCheckInDate(),
-                            reservation.getCheckOutDate()
-                    );
+        return confirmAfterPayment(reservationId, null) != ConfirmOutcome.NOT_FOUND;
+    }
 
-                    if (overlaps.isEmpty()) {
-                        reservation.setStatus(ReservationStatus.CONFIRMED);
-                    } else {
-                        reservation.setStatus(ReservationStatus.CANCELLED);
-                        log.warn("Reservation {} cancelled after payment: dates no longer available ({} CONFIRMED overlap(s))",
-                                reservationId, overlaps.size());
-                    }
+    /**
+     * Chiamata dal webhook a pagamento riuscito. Se nel frattempo le date sono state confermate
+     * a un altro ospite, la prenotazione viene annullata e il pagamento rimborsato subito
+     * (prima il cliente pagava e restava senza camera e senza rimborso).
+     */
+    public ConfirmOutcome confirmAfterPayment(UUID reservationId, String paymentIntentId) {
+        RoomReservation reservation = roomReservationRepository.findById(reservationId).orElse(null);
+        if (reservation == null) return ConfirmOutcome.NOT_FOUND;
 
-                    reservation.setUpdatedAt(LocalDateTime.now());
-                    roomReservationRepository.save(reservation);
-                    return true;
-                })
-                .orElse(false);
+        if (paymentIntentId != null) reservation.setStripePaymentIntentId(paymentIntentId);
+        roomRepository.findByIdForUpdate(reservation.getRoom().getId());
+        List<RoomReservation> confirmedOverlaps = roomReservationRepository.findOverlappingReservations(
+                reservation.getRoom().getId(), reservation.getCheckInDate(), reservation.getCheckOutDate())
+                .stream().filter(r -> !r.getId().equals(reservationId)).toList();
+
+        reservation.setUpdatedAt(LocalDateTime.now());
+        if (confirmedOverlaps.isEmpty()) {
+            reservation.setStatus(ReservationStatus.CONFIRMED);
+            roomReservationRepository.save(reservation);
+            return ConfirmOutcome.CONFIRMED;
+        }
+
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        ConfirmOutcome outcome;
+        try {
+            stripePaymentService.refund(reservation.getStripePaymentIntentId(), reservation.getStripeSessionId());
+            reservation.setRefundedAt(LocalDateTime.now());
+            outcome = ConfirmOutcome.CONFLICT_REFUNDED;
+            log.warn("Prenotazione {} pagata su date già occupate: annullata e rimborsata", reservationId);
+        } catch (StripeException | IllegalStateException e) {
+            outcome = ConfirmOutcome.CONFLICT_REFUND_FAILED;
+            log.error("Prenotazione {} pagata su date occupate: RIMBORSO NON RIUSCITO ({}). Va rimborsata a mano.", reservationId, e.getMessage());
+        }
+        roomReservationRepository.save(reservation);
+        return outcome;
     }
 
     public int cancelExpiredPendingReservations() {
@@ -181,6 +268,7 @@ public class RoomReservationService {
         int count = 0;
         for (RoomReservation reservation : expired) {
             expireReservation(reservation);
+            events.publishEvent(new ReservationCancelledEvent(reservation.getId()));
             roomReservationRepository.save(reservation);
             count++;
         }

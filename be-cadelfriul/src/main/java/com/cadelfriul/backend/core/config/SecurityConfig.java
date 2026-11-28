@@ -50,6 +50,9 @@ public class SecurityConfig {
                         // --- ENDPOINT PUBBLICI STANZE ---
                         .requestMatchers("/api/rooms/**").permitAll()
 
+                        // --- TARIFFE E DISPONIBILITÀ BICI (sola lettura) ---
+                        .requestMatchers(HttpMethod.GET, "/api/bikes/**").permitAll()
+
                         // --- ENDPOINT WEBHOOK STRIPE ---
                         .requestMatchers("/api/webhooks/**").permitAll()
 
