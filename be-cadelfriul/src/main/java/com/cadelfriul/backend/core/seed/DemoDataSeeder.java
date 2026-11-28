@@ -2,9 +2,9 @@ package com.cadelfriul.backend.core.seed;
 
 import com.cadelfriul.backend.core.user.entity.*;
 import com.cadelfriul.backend.ecommerce.entity.*;
-import com.cadelfriul.backend.hospitality.entity.BookingStatus;
+import com.cadelfriul.backend.hospitality.entity.ReservationStatus;
 import com.cadelfriul.backend.hospitality.entity.Room;
-import com.cadelfriul.backend.hospitality.entity.RoomBooking;
+import com.cadelfriul.backend.hospitality.entity.RoomReservation;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.slf4j.Logger;
@@ -285,12 +285,12 @@ public class DemoDataSeeder implements ApplicationRunner {
                 cursor = cursor.plusDays(2 + rnd.nextInt(8));
                 int nights = 1 + rnd.nextInt(5);
                 LocalDate out = cursor.plusDays(nights);
-                BookingStatus status = out.isBefore(today) ? (rnd.nextInt(6) == 0 ? BookingStatus.CANCELLED : BookingStatus.CONFIRMED)
-                        : rnd.nextInt(4) == 0 ? BookingStatus.PENDING : rnd.nextInt(8) == 0 ? BookingStatus.CANCELLED : BookingStatus.CONFIRMED;
+                ReservationStatus status = out.isBefore(today) ? (rnd.nextInt(6) == 0 ? ReservationStatus.CANCELLED : ReservationStatus.CONFIRMED)
+                        : rnd.nextInt(4) == 0 ? ReservationStatus.PENDING : rnd.nextInt(8) == 0 ? ReservationStatus.CANCELLED : ReservationStatus.CONFIRMED;
 
-                RoomBooking b = new RoomBooking();
-                b.setRoomId(room.getId());
-                b.setUserEmail(guests.get(rnd.nextInt(guests.size())));
+                RoomReservation b = new RoomReservation();
+                b.setRoom(room);
+                b.setUserId(guests.get(rnd.nextInt(guests.size())));
                 b.setCheckInDate(cursor);
                 b.setCheckOutDate(out);
                 b.setTotalPrice(room.getPricePerNight().multiply(BigDecimal.valueOf(nights)));
@@ -318,8 +318,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         jdbc.update("update customers set registration_date = now() - (random() * interval '365 days')");
         jdbc.update("update orders set created_at = now() - (random() * interval '120 days') where status <> 'PENDING'");
         jdbc.update("update orders set created_at = now() - (random() * interval '2 days') where status = 'PENDING'");
-        jdbc.update("update room_bookings set created_at = check_in_date - (interval '1 day' * (5 + floor(random() * 40)))");
-        jdbc.update("update room_bookings set created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour' where created_at > now()");
+        jdbc.update("update room_reservations set created_at = check_in_date - (interval '1 day' * (5 + floor(random() * 40))), updated_at = check_in_date - (interval '1 day' * 3) where status <> 'PENDING'");
+        jdbc.update("update room_reservations set created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour' where created_at > now()");
         jdbc.update("update customer_logs set \"timestamp\" = now() - (random() * interval '200 days')");
         jdbc.update("update admin_logs set \"timestamp\" = now() - (random() * interval '30 days')");
     }
