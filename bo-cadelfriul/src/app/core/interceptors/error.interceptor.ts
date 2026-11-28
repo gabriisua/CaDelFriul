@@ -10,7 +10,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 || error.status === 403) {
+      // Solo 401 = sessione scaduta o token non valido. Un 403 vuol dire "il tuo ruolo non vede questa sezione":
+      // non deve buttare fuori l'utente (prima la reception veniva disconnessa aprendo pagine riservate).
+      if (error.status === 401) {
         authService.logout();
         router.navigate(['/login']);
       }

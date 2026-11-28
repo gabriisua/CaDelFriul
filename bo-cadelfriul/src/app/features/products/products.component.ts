@@ -13,31 +13,31 @@ import { environment } from '../../../environments/environment';
   standalone: true,
   imports: [CommonModule, DataGridComponent, ConfirmDialogComponent, ProductEditDialogComponent, CategoriesComponent],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center border-b border-brand-border">
-        <button
+    <div class="max-w-6xl space-y-6">
+      <div class="flex items-center gap-1 border-b border-brand-border" role="tablist" aria-label="Catalogo">
+        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'products'"
           (click)="activeTab = 'products'"
-          [class]="activeTab === 'products' ? 'px-4 py-2 text-sm font-medium text-brand-primary border-b-2 border-brand-primary' : 'px-4 py-2 text-sm font-medium text-brand-muted hover:text-brand-text'"
+          [class]="activeTab === 'products' ? '-mb-px px-4 py-2 text-sm font-semibold text-brand-text border-b-2 border-brand-text' : '-mb-px px-4 py-2 text-sm font-medium text-brand-muted hover:text-brand-text border-b-2 border-transparent'"
         >
-          Products
+          Prodotti
         </button>
-        <button
+        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'categories'"
           (click)="activeTab = 'categories'"
-          [class]="activeTab === 'categories' ? 'px-4 py-2 text-sm font-medium text-brand-primary border-b-2 border-brand-primary' : 'px-4 py-2 text-sm font-medium text-brand-muted hover:text-brand-text'"
+          [class]="activeTab === 'categories' ? '-mb-px px-4 py-2 text-sm font-semibold text-brand-text border-b-2 border-brand-text' : '-mb-px px-4 py-2 text-sm font-medium text-brand-muted hover:text-brand-text border-b-2 border-transparent'"
         >
-          Categories
+          Categorie
         </button>
       </div>
 
       @if (activeTab === 'products') {
         <div class="flex items-center justify-between">
-          <h1 class="text-3xl font-bold text-brand-text font-heading">Products Management</h1>
-          <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg" (click)="openCreate()">+ Add Product</button>
+          <h1 class="text-3xl font-bold font-heading">Prodotti</h1>
+          <button class="px-4 py-2 text-sm font-semibold text-white bg-brand-text hover:bg-black rounded-lg" (click)="openCreate()">Nuovo prodotto</button>
         </div>
 
         @if (loading) {
           <div class="flex justify-center items-center py-12">
-            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+            <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold" aria-label="Caricamento"></div>
           </div>
         } @else if (error) {
           <div class="bg-red-50 border border-red-200 rounded-lg p-4">
@@ -45,7 +45,7 @@ import { environment } from '../../../environments/environment';
           </div>
         } @else if (products.length === 0) {
           <div class="bg-white/80 rounded-xl shadow p-8 text-center">
-            <p class="text-brand-muted">No products found.</p>
+            <p class="text-brand-muted">Nessun prodotto. Aggiungi il primo per metterlo in vendita.</p>
           </div>
         } @else {
           <app-data-grid [data]="products" [columns]="columns" [actions]="actions"></app-data-grid>
@@ -57,8 +57,8 @@ import { environment } from '../../../environments/environment';
 
     <app-confirm-dialog
       [open]="showConfirmDialog"
-      title="Delete Product"
-      [message]="'Are you sure you want to delete ' + (productToDelete?.name ?? '') + '?'"
+      title="Eliminare il prodotto?"
+      [message]="'Stai per eliminare ' + (productToDelete?.name ?? '') + '?'"
       (confirm)="onConfirmDelete()"
       (cancel)="showConfirmDialog = false">
     </app-confirm-dialog>
@@ -89,18 +89,18 @@ export class ProductsComponent implements OnInit {
   productToEdit: Product | null = null;
 
   columns: GridColumn[] = [
-    { header: 'Image', field: 'imageUrls', type: 'image' },
-    { header: 'Name', field: 'name', type: 'text' },
-    { header: 'Price', field: 'price', type: 'currency' },
-    { header: 'VAT %', field: 'vatRate', type: 'number' },
-    { header: 'Stock', field: 'stockQuantity', type: 'number' },
-    { header: 'Category', field: 'categoryName', type: 'text' },
-    { header: 'Available', field: 'available', type: 'boolean' },
+    { header: 'Foto', field: 'imageUrls', type: 'image' },
+    { header: 'Nome', field: 'name', type: 'text' },
+    { header: 'Prezzo', field: 'price', type: 'currency' },
+    { header: 'IVA', field: 'vatRate', type: 'number', value: (p: Product) => p.vatRate != null ? Number(p.vatRate) + '%' : '—' },
+    { header: 'Magazzino', field: 'stockQuantity', type: 'number' },
+    { header: 'Categoria', field: 'categoryName', type: 'text' },
+    { header: 'In vendita', field: 'available', type: 'boolean' },
   ];
 
   actions: GridAction[] = [
-    { label: 'Edit', icon: 'edit', action: (row) => this.openEdit(row) },
-    { label: 'Delete', icon: 'delete', action: (row) => this.openDelete(row) },
+    { label: 'Modifica', icon: 'edit', action: (row) => this.openEdit(row) },
+    { label: 'Elimina', icon: 'delete', danger: true, action: (row) => this.openDelete(row) },
   ];
 
   ngOnInit(): void {
@@ -126,14 +126,14 @@ export class ProductsComponent implements OnInit {
     if (!this.productToDelete) return;
     this.productService.deleteProduct(this.productToDelete.id).subscribe({
       next: () => {
-        console.log('Product deleted successfully');
+        console.log('Prodotto eliminato.');
         this.showConfirmDialog = false;
         this.productToDelete = null;
         this.loadProducts();
       },
       error: (err) => {
         console.error('Failed to delete product:', err);
-        this.error = 'Failed to delete product.';
+        this.error = 'Eliminazione del prodotto non riuscita.';
         this.showConfirmDialog = false;
         this.cdr.detectChanges();
       },
@@ -144,7 +144,7 @@ export class ProductsComponent implements OnInit {
     if (this.productToEdit) {
       this.productService.updateProduct(this.productToEdit.id, data.productData).subscribe({
         next: (updatedProduct) => {
-          console.log('Product updated successfully:', updatedProduct);
+          console.log('Prodotto aggiornato:', updatedProduct);
           if (data.imageFiles && data.imageFiles.length > 0) {
             this.uploadImages(updatedProduct.id, data.imageFiles);
           } else {
@@ -155,7 +155,7 @@ export class ProductsComponent implements OnInit {
         },
         error: (err) => {
           console.error('Failed to update product:', err);
-          this.error = 'Failed to update product.';
+          this.error = 'Salvataggio del prodotto non riuscito.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -163,7 +163,7 @@ export class ProductsComponent implements OnInit {
     } else {
       this.productService.createProduct(data.productData).subscribe({
         next: (createdProduct) => {
-          console.log('Product created successfully:', createdProduct);
+          console.log('Prodotto creato:', createdProduct);
           if (data.imageFiles && data.imageFiles.length > 0) {
             this.uploadImages(createdProduct.id, data.imageFiles);
           } else {
@@ -173,7 +173,7 @@ export class ProductsComponent implements OnInit {
         },
         error: (err) => {
           console.error('Failed to create product:', err);
-          this.error = 'Failed to create product.';
+          this.error = 'Creazione del prodotto non riuscita.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -186,14 +186,14 @@ export class ProductsComponent implements OnInit {
     files.forEach(f => formData.append('files', f));
     this.productService.uploadImage(productId, formData).subscribe({
       next: () => {
-        console.log('Images uploaded successfully');
+        console.log('Foto caricate.');
         this.showEditDialog = false;
         this.productToEdit = null;
         this.loadProducts();
       },
       error: (err) => {
         console.error('Failed to upload images:', err);
-        this.error = 'Failed to upload images.';
+        this.error = 'Caricamento delle foto non riuscito.';
         this.showEditDialog = false;
         this.cdr.detectChanges();
       },
@@ -208,7 +208,7 @@ export class ProductsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.error = 'Failed to load products.';
+        this.error = 'Non è stato possibile caricare i prodotti.';
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -220,7 +220,7 @@ export class ProductsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        console.error('Failed to load categories');
+        console.error('Non è stato possibile caricare le categorie');
       },
     });
   }
@@ -233,7 +233,7 @@ export class ProductsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.error = 'Failed to load products.';
+        this.error = 'Non è stato possibile caricare i prodotti.';
         this.loading = false;
         this.cdr.detectChanges();
       },

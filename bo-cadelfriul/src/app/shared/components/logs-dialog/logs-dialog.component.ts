@@ -17,15 +17,15 @@ import { CommonModule } from '@angular/common';
           <div class="flex-1 overflow-y-auto">
             @if (logs.length === 0) {
               <div class="text-center py-8">
-                <p class="text-brand-muted">No logs available</p>
+                <p class="text-brand-muted">Nessuna attività registrata.</p>
               </div>
             } @else {
               <table class="w-full text-sm text-left">
                 <thead class="text-xs text-brand-muted uppercase bg-brand-secondary/30">
                   <tr>
-                    <th class="px-4 py-3">Action</th>
-                    <th class="px-4 py-3">Details</th>
-                    <th class="px-4 py-3">Timestamp</th>
+                    <th class="px-4 py-3">Azione</th>
+                    <th class="px-4 py-3">Dettagli</th>
+                    <th class="px-4 py-3">Data</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-brand-border">
@@ -33,7 +33,7 @@ import { CommonModule } from '@angular/common';
                     <tr>
                       <td class="px-4 py-3 text-brand-text">{{ log.action }}</td>
                       <td class="px-4 py-3 text-brand-text">{{ log.details }}</td>
-                      <td class="px-4 py-3 text-brand-muted">{{ log.timestamp | date:'medium' }}</td>
+                      <td class="px-4 py-3 text-brand-muted">{{ log.timestamp | date:'d MMM yyyy, HH:mm' }}</td>
                     </tr>
                   }
                 </tbody>
@@ -42,7 +42,7 @@ import { CommonModule } from '@angular/common';
           </div>
 
           <div class="flex justify-end mt-4">
-            <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="close.emit()">Close</button>
+            <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="close.emit()">Chiudi</button>
           </div>
         </div>
       </div>

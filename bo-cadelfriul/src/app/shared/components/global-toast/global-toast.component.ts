@@ -1,33 +1,21 @@
 import { Component, inject, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { UiService, Toast } from '../../../core/services/ui.service';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-global-toast',
   standalone: true,
-  imports: [CommonModule],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed bottom-6 right-6 z-[9999] flex flex-col gap-3 pointer-events-none">
+    <div class="fixed bottom-6 right-4 sm:right-6 z-[9999] flex flex-col gap-3 pointer-events-none" aria-live="polite">
       @for (toast of toasts; track toast.id) {
-        <div
-          class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg min-w-[280px] max-w-[400px] animate-slide-in shadow-[0_4px_12px_rgba(0,0,0,0.15)]"
-          [ngClass]="{
-            'bg-[#f8f4ef] border border-brand-primary text-brand-text': toast.type === 'success',
-            'bg-red-50 border border-red-300 text-red-800': toast.type === 'error',
-            'bg-blue-50 border border-blue-300 text-blue-800': toast.type === 'info'
-          }">
-          <span class="text-lg">
-            @switch (toast.type) {
-              @case ('success') { &#10003; }
-              @case ('error') { &#10007; }
-              @case ('info') { &#8505; }
-            }
-          </span>
-          <div class="flex-1">
-            @if (toast.title) {
-              <p class="font-medium text-sm">{{ toast.title }}</p>
-            }
+        <div [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
+          class="toast pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl w-[min(380px,calc(100vw-2rem))] shadow-[0_8px_24px_rgba(55,48,42,0.16)]"
+          [class]="'toast pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl w-[min(380px,calc(100vw-2rem))] shadow-[0_8px_24px_rgba(55,48,42,0.16)] ' + toneClass(toast.type)">
+          <app-icon [name]="toast.type === 'error' ? 'alert' : 'check'" class="mt-0.5" />
+          <div class="flex-1 min-w-0">
+            @if (toast.title) { <p class="font-semibold text-sm">{{ toast.title }}</p> }
             <p class="text-sm">{{ toast.message }}</p>
           </div>
         </div>
@@ -35,13 +23,12 @@ import { UiService, Toast } from '../../../core/services/ui.service';
     </div>
   `,
   styles: [`
-    @keyframes slide-in {
-      from { opacity: 0; transform: translateX(100%); }
-      to { opacity: 1; transform: translateX(0); }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .animate-slide-in {
-      animation: slide-in 0.3s ease-out;
-    }
+    .toast { animation: toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   `],
 })
 export class GlobalToastComponent {
@@ -54,5 +41,13 @@ export class GlobalToastComponent {
       this.toasts = t;
       this.cdr.markForCheck();
     });
+  }
+
+  toneClass(type: Toast['type']): string {
+    switch (type) {
+      case 'error': return 'bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)] border border-[var(--state-danger-fg)]/20';
+      case 'info': return 'bg-brand-surface text-brand-text border border-brand-border';
+      default: return 'bg-brand-text text-white';
+    }
   }
 }

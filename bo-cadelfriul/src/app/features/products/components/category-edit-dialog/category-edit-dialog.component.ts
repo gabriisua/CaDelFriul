@@ -11,19 +11,19 @@ import { Category } from '../../../../core/models/product.model';
     @if (open) {
       <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10 backdrop-blur-xs">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6">
-          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ category ? 'Edit Category' : 'New Category' }}</h3>
+          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ category ? 'Modifica categoria' : 'Nuova categoria' }}</h3>
           <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Name</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Nome</label>
               <input formControlName="name" type="text" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Description</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Descrizione</label>
               <textarea formControlName="description" rows="3" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring"></textarea>
             </div>
             <div class="flex justify-end gap-3 pt-4">
-              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Cancel</button>
-              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Save</button>
+              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Annulla</button>
+              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Salva</button>
             </div>
           </form>
         </div>

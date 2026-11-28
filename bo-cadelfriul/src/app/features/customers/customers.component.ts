@@ -11,22 +11,22 @@ import { UiService } from '../../core/services/ui.service';
   standalone: true,
   imports: [CommonModule, DataGridComponent, LogsDialogComponent],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h1 class="text-3xl font-bold text-brand-text font-heading">Customer Management</h1>
+    <div class="max-w-6xl space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 class="text-3xl font-bold font-heading">Clienti</h1>
       </div>
 
       @if (loading) {
         <div class="flex justify-center items-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+          <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold" aria-label="Caricamento"></div>
         </div>
       } @else if (error) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p class="text-red-700">{{ error }}</p>
+        <div class="rounded-xl p-4 bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]" role="alert">
+          <p>{{ error }}</p>
         </div>
       } @else if (customers.length === 0) {
-        <div class="bg-white/80 rounded-xl shadow p-8 text-center">
-          <p class="text-brand-muted">No customers found.</p>
+        <div class="rounded-xl border border-dashed border-brand-border p-10 text-center">
+          <p class="font-medium">Nessun cliente registrato.</p>
         </div>
       } @else {
         <app-data-grid [data]="customers" [columns]="columns" [actions]="actions"></app-data-grid>
@@ -55,14 +55,14 @@ export class CustomersComponent implements OnInit {
   logsTitle = '';
 
   columns: GridColumn[] = [
-    { header: 'Name', field: 'fullName', type: 'text' },
+    { header: 'Nome', field: 'fullName', type: 'text' },
     { header: 'Email', field: 'email', type: 'text' },
-    { header: 'Status', field: 'active', type: 'status' },
+    { header: 'Account', field: 'active', type: 'boolean' },
   ];
 
   actions: GridAction[] = [
-    { label: 'View Logs', icon: 'logs', action: (row) => this.openLogs(row) },
-    { label: 'Delete', icon: 'delete', action: (row) => this.openDelete(row) },
+    { label: 'Attività', icon: 'logs', action: (row) => this.openLogs(row) },
+    { label: 'Elimina', icon: 'delete', danger: true, action: (row) => this.openDelete(row) },
   ];
 
   ngOnInit(): void {
@@ -70,14 +70,14 @@ export class CustomersComponent implements OnInit {
   }
 
   async openDelete(customer: Customer): Promise<void> {
-    if (await this.ui.confirm('Delete Customer', `Are you sure you want to delete ${customer.firstName} ${customer.lastName}? This will also delete their logs and order history.`)) {
+    if (await this.ui.confirm('Eliminare il cliente?', `${customer.firstName} ${customer.lastName} verrà eliminato insieme alle sue attività e allo storico ordini. Non si può annullare.`, 'Elimina cliente', true)) {
       this.customerService.deleteCustomer(customer.id).subscribe({
         next: () => {
-          this.ui.showSuccess('Customer deleted');
+          this.ui.showSuccess('Cliente eliminato.');
           this.loadCustomers();
         },
         error: () => {
-          this.ui.showError('Failed to delete customer');
+          this.ui.showError('Eliminazione del cliente non riuscita.');
         },
       });
     }
@@ -87,12 +87,12 @@ export class CustomersComponent implements OnInit {
     this.customerService.getCustomerLogs(customer.id).subscribe({
       next: (logs) => {
         this.selectedLogs = logs;
-        this.logsTitle = 'Logs - ' + customer.firstName + ' ' + customer.lastName;
+        this.logsTitle = 'Attività · ' + customer.firstName + ' ' + customer.lastName;
         this.showLogsDialog = true;
         this.cdr.detectChanges();
       },
       error: () => {
-        this.ui.showError('Failed to load customer logs');
+        this.ui.showError('Non è stato possibile caricare le attività del cliente.');
       },
     });
   }
@@ -108,7 +108,7 @@ export class CustomersComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.error = 'Failed to load customers.';
+        this.error = 'Non è stato possibile caricare i clienti.';
         this.loading = false;
         this.cdr.detectChanges();
       },

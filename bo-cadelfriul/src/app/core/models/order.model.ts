@@ -27,14 +27,26 @@ export interface AddressSummary {
   additionalInfo?: string;
 }
 
+export interface CustomerSummary {
+  id: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email: string;
+  phone?: string | null;
+}
+
+/** Ordine come restituito da GET /api/admin/orders (OrderResponse del backend). */
 export interface Order {
   id: string;
-  customerId: string;
-  customerEmail: string;
-  shippingAddressId: string;
-  totalAmount: number;
-  status: OrderStatus;
   createdAt: string;
+  status: OrderStatus;
+  paymentStatus?: string;
+  subtotal?: number;
+  shippingCost?: number;
+  totalAmount: number;
+  customer: CustomerSummary | null;
+  shippingAddress?: AddressSummary | null;
+  billingAddress?: AddressSummary | null;
   items: OrderItem[];
 }
 

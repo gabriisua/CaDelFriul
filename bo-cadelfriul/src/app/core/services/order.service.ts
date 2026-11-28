@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { Order, OrderDetail } from '../models/order.model';
+import { Order } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -11,11 +11,11 @@ export class OrderService {
     return this.api.get<Order[]>('/orders');
   }
 
-  getOrderById(id: string): Observable<OrderDetail> {
-    return this.api.get<OrderDetail>(`/orders/${id}`);
+  getOrderById(id: string): Observable<Order> {
+    return this.api.get<Order>(`/orders/${id}`);
   }
 
-  updateOrderStatus(id: string, status: string): Observable<OrderDetail> {
-    return this.api.put<OrderDetail>(`/orders/${id}/status`, { status });
+  updateOrderStatus(id: string, status: string): Observable<Order> {
+    return this.api.put<Order>(`/orders/${id}/status`, { status });
   }
 }

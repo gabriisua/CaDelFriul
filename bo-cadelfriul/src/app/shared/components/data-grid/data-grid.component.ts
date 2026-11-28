@@ -1,85 +1,90 @@
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { environment } from '../../../environments/environment';
+import { StatusMeta, statusMeta } from '../../labels';
 
 export interface GridColumn {
   header: string;
   field: string;
   type?: 'text' | 'date' | 'currency' | 'status' | 'number' | 'boolean' | 'image';
+  /** Etichette e toni per le colonne di tipo 'status' */
+  statusMap?: Record<string, StatusMeta>;
+  /** Valore calcolato al posto di row[field] */
+  value?: (row: any) => unknown;
+  /** Testo secondario sotto il valore (es. email sotto il nome) */
+  sub?: (row: any) => string | null | undefined;
+  align?: 'left' | 'right';
 }
 
 export interface GridAction {
   label: string;
   icon: string;
   action: (row: any) => void;
+  /** Azione distruttiva: stile rosso tenue */
+  danger?: boolean;
 }
 
 @Component({
   selector: 'app-data-grid',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CurrencyPipe, DatePipe],
   template: `
-    <div class="bg-white/80 rounded-xl shadow overflow-hidden">
-      <table class="min-w-full divide-y divide-brand-border">
-        <thead class="bg-brand-secondary/30">
-        <tr>
-          @for (col of columns; track col.field) {
-            <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">
-              {{ col.header }}
-            </th>
-          }
-          @if (actions.length > 0) {
-            <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">
-              Actions
-            </th>
-          }
-        </tr>
+    <div class="bg-brand-surface rounded-xl border border-brand-border overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead>
+          <tr class="border-b border-brand-border">
+            @for (col of columns; track col.field) {
+              <th scope="col" class="px-5 py-3 text-xs font-semibold text-brand-muted whitespace-nowrap"
+                [class.text-right]="col.align === 'right' || col.type === 'currency' || col.type === 'number'"
+                [class.text-left]="!(col.align === 'right' || col.type === 'currency' || col.type === 'number')">
+                {{ col.header }}
+              </th>
+            }
+            @if (actions.length > 0) {
+              <th scope="col" class="px-5 py-3"><span class="sr-only">Azioni</span></th>
+            }
+          </tr>
         </thead>
-        <tbody class="bg-white divide-y divide-brand-border">
+        <tbody class="divide-y divide-brand-border">
           @for (row of data; track row.id) {
-            <tr class="hover:bg-brand-bg/50">
+            <tr class="hover:bg-brand-bg/60 transition-colors">
               @for (col of columns; track col.field) {
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">
-                  @if (col.type === 'date') {
-                    {{ row[col.field] | date:'medium' }}
-                  } @else if (col.type === 'currency') {
-                    {{ row[col.field] | currency:'EUR' }}
-                  } @else if (col.type === 'status') {
-                    <span [class]="getStatusClass(row[col.field])">
-                      {{ row[col.field] }}
-                    </span>
-                  } @else if (col.type === 'boolean') {
-                    @if (row[col.field]) {
-                      <span
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        Yes
-                      </span>
-                    } @else {
-                      <span
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                        No
-                      </span>
+                @let v = col.value ? col.value(row) : row[col.field];
+                <td class="px-5 py-3 whitespace-nowrap align-middle"
+                  [class.text-right]="col.align === 'right' || col.type === 'currency' || col.type === 'number'">
+                  @switch (col.type) {
+                    @case ('date') { <span class="num">{{ $any(v) | date: 'd MMM yyyy, HH:mm' }}</span> }
+                    @case ('currency') { <span class="num font-medium">{{ $any(v) | currency: 'EUR' }}</span> }
+                    @case ('number') { <span class="num">{{ v }}</span> }
+                    @case ('status') {
+                      @let m = meta(col, v);
+                      <span class="pill" [class]="'pill ' + m.tone">{{ m.label }}</span>
                     }
-                  } @else if (col.type === 'image') {
-                    @if (row[col.field] && row[col.field].length > 0) {
-                      <img [src]="getImageUrl(row[col.field])" class="h-10 w-10 rounded object-cover"/>
-                    } @else {
-                      <div class="h-10 w-10 rounded bg-brand-secondary flex items-center justify-center">
-                        <span class="text-brand-muted text-xs">No img</span>
-                      </div>
+                    @case ('boolean') {
+                      @if (v) { <span class="pill success">Sì</span> } @else { <span class="pill">No</span> }
                     }
-                  } @else {
-                    {{ row[col.field] }}
+                    @case ('image') {
+                      @if (v && $any(v).length > 0) {
+                        <img [src]="getImageUrl(v)" alt="" class="h-10 w-10 rounded-lg object-cover" loading="lazy" />
+                      } @else {
+                        <div class="h-10 w-10 rounded-lg bg-brand-secondary/60" title="Nessuna immagine"></div>
+                      }
+                    }
+                    @default {
+                      <span class="block" [class.font-medium]="!!col.sub">{{ v }}</span>
+                      @if (col.sub && col.sub(row); as s) { <span class="block text-xs text-brand-muted">{{ s }}</span> }
+                    }
                   }
                 </td>
               }
               @if (actions.length > 0) {
-                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                <td class="px-5 py-3 whitespace-nowrap text-right">
                   @for (act of actions; track act.label) {
-                    <button
-                      (click)="act.action(row)"
-                      class="mr-2 inline-flex items-center px-3 py-1 border border-transparent text-xs font-medium rounded-md text-brand-text bg-brand-primary hover:opacity-80 font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-ring"
-                    >
+                    <button type="button" (click)="act.action(row)"
+                      class="ml-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
+                      [class]="act.danger
+                        ? 'ml-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-brand-destructive hover:bg-[var(--state-danger-bg)]'
+                        : 'ml-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-brand-text border border-brand-border hover:bg-brand-bg'">
                       {{ act.label }}
                     </button>
                   }
@@ -99,39 +104,15 @@ export class DataGridComponent {
 
   environment = environment;
 
-  getStatusClass(status: string): string {
-    const base = 'px-2 py-1 text-xs font-medium rounded-full';
-    switch (status) {
-      case 'PENDING':
-        return `${base} bg-yellow-100 text-yellow-800`;
-      case 'PAID':
-        return `${base} bg-blue-100 text-blue-800`;
-      case 'PROCESSING':
-        return `${base} bg-indigo-100 text-indigo-800`;
-      case 'SHIPPED':
-        return `${base} bg-purple-100 text-purple-800`;
-      case 'DELIVERED':
-        return `${base} bg-green-100 text-green-800`;
-      case 'CANCELLED':
-        return `${base} bg-red-100 text-red-800`;
-      default:
-        return `${base} bg-gray-100 text-gray-800`;
-    }
+  meta(col: GridColumn, value: unknown): StatusMeta {
+    return col.statusMap ? statusMeta(col.statusMap, value as string) : { label: String(value ?? ''), tone: 'neutral' };
   }
+
   getImageUrl(value: any): string {
     if (!value) return '';
-
-    // Gestiamo sia un Array (il nostro nuovo imageUrls) sia una Stringa singola
     const imgPath = Array.isArray(value) ? value[0] : value;
-
     if (!imgPath) return '';
-
-    // Se l'URL è già pulito e completo dal backend (inizia con /api/)
-    if (imgPath.startsWith('/api/')) {
-      return this.environment.apiUrl + imgPath;
-    }
-
-    // Fallback di sicurezza se arriva solo il nome del file
+    if (imgPath.startsWith('/api/')) return this.environment.apiUrl + imgPath;
     return this.environment.apiUrl + '/api/products/images/' + imgPath;
   }
 }

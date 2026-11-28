@@ -15,6 +15,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
+        data: { title: 'Oggi' },
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then(
             (m) => m.DashboardComponent,
@@ -22,6 +23,7 @@ export const routes: Routes = [
       },
       {
         path: 'products',
+        data: { title: 'Prodotti' },
         loadComponent: () =>
           import('./features/products/products.component').then(
             (m) => m.ProductsComponent,
@@ -29,6 +31,7 @@ export const routes: Routes = [
       },
       {
         path: 'orders',
+        data: { title: 'Ordini' },
         loadComponent: () =>
           import('./features/orders/orders.component').then(
             (m) => m.OrdersComponent,
@@ -36,6 +39,7 @@ export const routes: Routes = [
       },
       {
         path: 'orders/:id',
+        data: { title: 'Dettaglio ordine' },
         loadComponent: () =>
           import('./features/orders/order-detail.component').then(
             (m) => m.OrderDetailComponent,
@@ -43,6 +47,7 @@ export const routes: Routes = [
       },
       {
         path: 'reservations',
+        data: { title: 'Prenotazioni' },
         loadComponent: () =>
           import('./features/reservations/reservations-management.component').then(
             (m) => m.ReservationsManagementComponent,
@@ -50,6 +55,7 @@ export const routes: Routes = [
       },
       {
         path: 'customers',
+        data: { title: 'Clienti' },
         loadComponent: () =>
           import('./features/customers/customers.component').then(
             (m) => m.CustomersComponent,
@@ -57,6 +63,7 @@ export const routes: Routes = [
       },
       {
         path: 'staff',
+        data: { title: 'Staff' },
         loadComponent: () =>
           import('./features/staff/staff.component').then(
             (m) => m.StaffComponent,
@@ -64,6 +71,7 @@ export const routes: Routes = [
       },
       {
         path: 'rooms',
+        data: { title: 'Camere' },
         loadComponent: () =>
           import('./features/rooms/rooms.component').then(
             (m) => m.RoomsComponent,

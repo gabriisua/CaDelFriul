@@ -14,7 +14,7 @@ export interface StaffRequest {
 }
 
 export enum StaffRole {
-  ADMIN = 'ADMIN',
+  RECEPTIONIST = 'RECEPTIONIST',
   SUPER_ADMIN = 'SUPER_ADMIN',
 }
 

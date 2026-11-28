@@ -1,323 +1,217 @@
-import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms'; // <-- Aggiunto per il binding perfetto della select
-import { ActivatedRoute, Router } from '@angular/router';
-import { OrderDetail, OrderStatus } from '../../core/models/order.model';
+import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AddressSummary, Order, OrderStatus } from '../../core/models/order.model';
 import { OrderService } from '../../core/services/order.service';
 import { UiService } from '../../core/services/ui.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { ORDER_STATUS, PAYMENT_STATUS, shortId, statusMeta } from '../../shared/labels';
+import { customerName } from '../../shared/format';
+
+/** Passaggi successivi proposti per ogni stato (il primo è l'azione principale). */
+const NEXT: Record<string, OrderStatus[]> = {
+  PENDING: [OrderStatus.CANCELLED], // il pagamento lo conferma Stripe, non il backoffice
+  PAID: [OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  PROCESSING: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
+  SHIPPED: [OrderStatus.DELIVERED],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+const ACTION_LABEL: Record<string, string> = {
+  PAID: 'Segna come pagato',
+  PROCESSING: 'Inizia preparazione',
+  SHIPPED: 'Segna come spedito',
+  DELIVERED: 'Segna come consegnato',
+  CANCELLED: 'Annulla ordine',
+};
 
 @Component({
   selector: 'app-order-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule], // <-- Aggiunto FormsModule
+  imports: [CurrencyPipe, DatePipe, RouterLink, IconComponent],
   template: `
-    <div class="space-y-6">
-      @if (loading) {
-        <div class="flex justify-center items-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
-        </div>
-      } @else if (error) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p class="text-red-700">{{ error }}</p>
-          <button
-            (click)="goBack()"
-            class="mt-2 text-sm text-brand-primary hover:underline">
-            ← Back to Orders
-          </button>
-        </div>
-      } @else if (order) {
-        <!-- Header Section -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div class="flex items-center gap-4">
-            <button
-              (click)="goBack()"
-              class="text-brand-muted hover:text-brand-text transition-colors text-sm font-medium">
-              ← Back to Orders
-            </button>
-            <h1 class="text-3xl font-bold text-brand-text font-heading">
-              Order #{{ shortId }}
-            </h1>
-          </div>
+    <div class="max-w-6xl space-y-6">
+      <a routerLink="/orders" class="inline-flex items-center gap-1 text-sm text-brand-muted hover:text-brand-text">
+        <app-icon name="chevronLeft" [size]="16" /> Ordini
+      </a>
 
-          <!-- Status Dropdown Migliorato -->
-          <div class="flex items-center gap-3 bg-white px-4 py-2 rounded-xl shadow-sm border border-brand-border">
-            <label class="text-sm text-brand-muted font-medium whitespace-nowrap">Order Status:</label>
-            <select
-              [(ngModel)]="order.status"
-              (ngModelChange)="onStatusChange($event)"
-              [ngClass]="getStatusColor(order.status)"
-              class="px-3 py-1.5 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-ring appearance-none cursor-pointer pr-8 border shadow-sm transition-colors"
-              style="background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23666%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E'); background-repeat: no-repeat; background-position: right .7rem top 50%; background-size: .65rem auto;">
-              @for (status of orderStatuses; track status) {
-                <option [value]="status" class="bg-white text-gray-900 font-medium">{{ formatStatus(status) }}</option>
+      @if (loading()) {
+        <div class="flex justify-center py-16" aria-label="Caricamento">
+          <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold"></div>
+        </div>
+      } @else if (error()) {
+        <div class="rounded-xl p-4 bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]" role="alert">{{ error() }}</div>
+      } @else if (order(); as o) {
+        @let sm = statusOf(o.status);
+        <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="text-3xl font-bold font-heading">Ordine #{{ code(o.id) }}</h1>
+              <span [class]="'pill ' + sm.tone">{{ sm.label }}</span>
+            </div>
+            <p class="text-sm text-brand-muted mt-1">{{ customer() }} · {{ o.createdAt | date: "d MMMM yyyy 'alle' HH:mm" }}</p>
+          </div>
+          @if (nextSteps().length > 0) {
+            <div class="flex flex-wrap gap-2">
+              @for (s of nextSteps(); track s; let first = $first) {
+                <button type="button" [disabled]="saving()" (click)="changeStatus(s)"
+                  [class]="s === 'CANCELLED'
+                    ? 'px-4 py-2 text-sm font-medium rounded-lg text-brand-destructive hover:bg-[var(--state-danger-bg)] disabled:opacity-50'
+                    : first
+                      ? 'px-4 py-2 text-sm font-semibold rounded-lg text-white bg-brand-text hover:bg-black disabled:opacity-50'
+                      : 'px-4 py-2 text-sm font-medium rounded-lg border border-brand-border bg-brand-surface hover:bg-brand-bg disabled:opacity-50'">
+                  {{ actionLabel(s) }}
+                </button>
               }
-            </select>
-          </div>
-        </div>
+            </div>
+          }
+        </header>
 
-        <!-- Action Buttons Bar -->
-        <div class="flex gap-3">
-          <button
-            (click)="printShippingLabel()"
-            class="px-4 py-2 text-sm font-medium text-white bg-brand-primary hover:bg-brand-primary/90 shadow-sm rounded-lg transition-colors">
-            Print Shipping Label
-          </button>
-          <button
-            (click)="printDDT()"
-            class="px-4 py-2 text-sm font-medium text-brand-text bg-white border border-brand-border hover:bg-gray-50 shadow-sm rounded-lg transition-colors">
-            Print DDT / Invoice
-          </button>
-        </div>
-
-        <!-- Main Content Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Left Column: Order Summary (2 cols) -->
-          <div class="lg:col-span-2 space-y-6">
-            <!-- Order Items -->
-            <div class="bg-white rounded-xl shadow-sm border border-brand-border p-6">
-              <h2 class="text-lg font-semibold text-brand-text font-heading mb-4">Order Items</h2>
-              <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-brand-border">
-                  <thead>
-                  <tr class="border-b border-brand-border">
-                    <th class="text-left text-xs font-medium text-brand-muted uppercase tracking-wider py-3">Product</th>
-                    <th class="text-right text-xs font-medium text-brand-muted uppercase tracking-wider py-3">Qty</th>
-                    <th class="text-right text-xs font-medium text-brand-muted uppercase tracking-wider py-3">Unit Price</th>
-                    <th class="text-right text-xs font-medium text-brand-muted uppercase tracking-wider py-3">Total</th>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <section class="lg:col-span-2 bg-brand-surface rounded-2xl border border-brand-border p-6" aria-labelledby="items-title">
+            <h2 id="items-title" class="text-lg font-semibold mb-4">Articoli</h2>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="border-b border-brand-border text-xs text-brand-muted">
+                    <th scope="col" class="text-left font-semibold py-2">Prodotto</th>
+                    <th scope="col" class="text-right font-semibold py-2">Q.tà</th>
+                    <th scope="col" class="text-right font-semibold py-2">Prezzo</th>
+                    <th scope="col" class="text-right font-semibold py-2">Totale</th>
                   </tr>
-                  </thead>
-                  <tbody class="divide-y divide-brand-border">
-                    @for (item of order.items; track item.id) {
-                      <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="py-4 text-sm text-brand-text font-medium">{{ item.productName }}</td>
-                        <td class="py-4 text-sm text-brand-text text-right">{{ item.quantity }}</td>
-                        <td class="py-4 text-sm text-brand-muted text-right">{{ item.priceAtPurchase | currency:'EUR' }}</td>
-                        <td class="py-4 text-sm text-brand-text text-right font-semibold">{{ item.lineTotal | currency:'EUR' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Totals -->
-              <div class="mt-6 border-t border-brand-border pt-4 w-full sm:w-1/2 ml-auto space-y-3">
-                <div class="flex justify-between text-sm">
-                  <span class="text-brand-muted">Subtotal</span>
-                  <span class="text-brand-text font-medium">{{ order.subtotal | currency:'EUR' }}</span>
-                </div>
-                <div class="flex justify-between text-sm">
-                  <span class="text-brand-muted">Shipping</span>
-                  <span class="text-brand-text font-medium">{{ order.shippingCost | currency:'EUR' }}</span>
-                </div>
-                <div class="flex justify-between text-lg font-bold border-t border-brand-border pt-3">
-                  <span class="text-brand-text">Grand Total</span>
-                  <span class="text-brand-primary">{{ order.totalAmount | currency:'EUR' }}</span>
-                </div>
-              </div>
+                </thead>
+                <tbody class="divide-y divide-brand-border">
+                  @for (item of o.items; track item.id) {
+                    <tr>
+                      <td class="py-3 font-medium">{{ item.productName }}</td>
+                      <td class="py-3 text-right num">{{ item.quantity }}</td>
+                      <td class="py-3 text-right num text-brand-muted">{{ item.priceAtPurchase | currency: 'EUR' }}</td>
+                      <td class="py-3 text-right num font-semibold">{{ item.lineTotal | currency: 'EUR' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
-          </div>
+            <dl class="mt-4 border-t border-brand-border pt-4 ml-auto w-full sm:w-72 space-y-2 text-sm">
+              <div class="flex justify-between"><dt class="text-brand-muted">Subtotale</dt><dd class="num">{{ o.subtotal | currency: 'EUR' }}</dd></div>
+              <div class="flex justify-between"><dt class="text-brand-muted">Spedizione</dt><dd class="num">{{ o.shippingCost ? (o.shippingCost | currency: 'EUR') : 'Gratuita' }}</dd></div>
+              <div class="flex justify-between text-base font-semibold border-t border-brand-border pt-2"><dt>Totale</dt><dd class="num">{{ o.totalAmount | currency: 'EUR' }}</dd></div>
+            </dl>
+          </section>
 
-          <!-- Right Column: Customer & Addresses -->
           <div class="space-y-6">
-            <!-- Customer Info -->
-            <div class="bg-white rounded-xl shadow-sm border border-brand-border p-6">
-              <h2 class="text-lg font-semibold text-brand-text font-heading mb-4">Customer Details</h2>
-              <div class="space-y-4">
-                <div>
-                  <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Name</span>
-                  <p class="text-sm text-brand-text font-medium mt-1">{{ order.customer?.firstName }} {{ order.customer?.lastName }}</p>
-                </div>
-                <div>
-                  <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Email</span>
-                  <p class="text-sm text-brand-text mt-1">
-                    <a href="mailto:{{ order.customer?.email }}" class="text-brand-primary hover:underline">{{ order.customer?.email }}</a>
-                  </p>
-                </div>
-                @if (order.customer?.phone) {
-                  <div>
-                    <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Phone</span>
-                    <p class="text-sm text-brand-text mt-1">{{ order.customer?.phone }}</p>
-                  </div>
-                }
-              </div>
-            </div>
+            <section class="bg-brand-surface rounded-2xl border border-brand-border p-6 text-sm" aria-labelledby="cust-title">
+              <h2 id="cust-title" class="text-lg font-semibold mb-3">Cliente</h2>
+              <p class="font-medium">{{ customer() }}</p>
+              @if (o.customer?.email) { <p class="mt-1 break-all">{{ o.customer?.email }}</p> }
+              @if (o.customer?.phone) { <p class="mt-1 num">{{ o.customer?.phone }}</p> }
+            </section>
 
-            <!-- Shipping Address -->
-            <div class="bg-white rounded-xl shadow-sm border border-brand-border p-6">
-              <h2 class="text-lg font-semibold text-brand-text font-heading mb-4">Shipping Address</h2>
-              @if (order.shippingAddress) {
-                <div class="space-y-1 text-sm text-brand-text leading-relaxed">
-                  <p class="font-medium">{{ order.customer?.firstName }} {{ order.customer?.lastName }}</p>
-                  <p>{{ order.shippingAddress.street }} {{ order.shippingAddress.houseNumber }}</p>
-                  <p>{{ order.shippingAddress.zipCode }} {{ order.shippingAddress.city }} ({{ order.shippingAddress.province }})</p>
-                  <p>{{ order.shippingAddress.country }}</p>
-                  @if (order.shippingAddress.additionalInfo) {
-                    <div class="mt-3 p-3 bg-gray-50 rounded-lg border border-gray-100 text-brand-muted text-xs">
-                      <strong>Note:</strong> {{ order.shippingAddress.additionalInfo }}
-                    </div>
-                  }
-                </div>
+            <section class="bg-brand-surface rounded-2xl border border-brand-border p-6 text-sm" aria-labelledby="ship-title">
+              <h2 id="ship-title" class="text-lg font-semibold mb-3">Spedizione</h2>
+              @if (o.shippingAddress; as a) {
+                <address class="not-italic leading-relaxed">
+                  {{ a.street }} {{ a.houseNumber }}<br />
+                  {{ a.zipCode }} {{ a.city }} ({{ a.province }})<br />
+                  {{ a.country }}
+                </address>
+                @if (a.additionalInfo) { <p class="mt-3 p-3 rounded-lg bg-brand-bg text-brand-muted">Note: {{ a.additionalInfo }}</p> }
               } @else {
-                <p class="text-sm text-brand-muted italic">No shipping address provided</p>
+                <p class="text-brand-muted">Nessun indirizzo di spedizione.</p>
               }
-            </div>
-
-            <!-- Billing Address -->
-            <div class="bg-white rounded-xl shadow-sm border border-brand-border p-6">
-              <h2 class="text-lg font-semibold text-brand-text font-heading mb-4">Billing Address</h2>
-
-              <!-- Logic to check if billing matches shipping ID -->
-              @if (order.billingAddress && order.shippingAddress && order.billingAddress.id === order.shippingAddress.id) {
-                <div class="flex items-center gap-2 p-3 bg-gray-50 rounded-lg border border-gray-100 text-brand-muted text-sm">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                  </svg>
-                  <span>Same as shipping address</span>
-                </div>
-              } @else if (order.billingAddress) {
-                <div class="space-y-1 text-sm text-brand-text leading-relaxed">
-                  <p class="font-medium">{{ order.customer?.firstName }} {{ order.customer?.lastName }}</p>
-                  <p>{{ order.billingAddress.street }} {{ order.billingAddress.houseNumber }}</p>
-                  <p>{{ order.billingAddress.zipCode }} {{ order.billingAddress.city }} ({{ order.billingAddress.province }})</p>
-                  <p>{{ order.billingAddress.country }}</p>
-                  @if (order.billingAddress.additionalInfo) {
-                    <p class="text-brand-muted mt-2 text-xs">{{ order.billingAddress.additionalInfo }}</p>
-                  }
-                </div>
+              <h3 class="font-semibold mt-5 mb-2">Fatturazione</h3>
+              @if (sameAddress(o.shippingAddress, o.billingAddress)) {
+                <p class="text-brand-muted">Uguale all'indirizzo di spedizione.</p>
+              } @else if (o.billingAddress; as b) {
+                <address class="not-italic leading-relaxed">
+                  {{ b.street }} {{ b.houseNumber }}<br />
+                  {{ b.zipCode }} {{ b.city }} ({{ b.province }})<br />
+                  {{ b.country }}
+                </address>
               } @else {
-                <p class="text-sm text-brand-muted italic">No billing address provided</p>
+                <p class="text-brand-muted">Nessun indirizzo di fatturazione.</p>
               }
-            </div>
+            </section>
 
-            <!-- Order Info -->
-            <div class="bg-white rounded-xl shadow-sm border border-brand-border p-6">
-              <h2 class="text-lg font-semibold text-brand-text font-heading mb-4">Order Meta</h2>
-              <div class="space-y-4">
-                <div>
-                  <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Created Date</span>
-                  <p class="text-sm text-brand-text mt-1">{{ order.createdAt | date:'medium' }}</p>
-                </div>
-                <div>
-                  <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Payment Status</span>
-                  <div class="mt-1">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                          [ngClass]="{
-                            'bg-green-100 text-green-800': order.paymentStatus === 'COMPLETED',
-                            'bg-yellow-100 text-yellow-800': order.paymentStatus === 'PENDING',
-                            'bg-red-100 text-red-800': order.paymentStatus === 'FAILED' || order.paymentStatus === 'CANCELLED'
-                          }">
-                      {{ order.paymentStatus }}
-                    </span>
-                  </div>
-                </div>
-                @if(order.stripeSessionId) {
-                  <div>
-                    <span class="text-xs text-brand-muted uppercase tracking-wider font-medium">Stripe Session</span>
-                    <p class="text-xs text-gray-400 font-mono mt-1 truncate" title="{{ order.stripeSessionId }}">
-                      {{ order.stripeSessionId }}
-                    </p>
-                  </div>
-                }
-              </div>
-            </div>
+            <section class="bg-brand-surface rounded-2xl border border-brand-border p-6 text-sm" aria-labelledby="pay-title">
+              <h2 id="pay-title" class="text-lg font-semibold mb-3">Pagamento</h2>
+              @let pm = paymentOf(o.paymentStatus);
+              <span [class]="'pill ' + pm.tone">{{ pm.label || 'Non disponibile' }}</span>
+              @if (o.stripeSessionId) {
+                <p class="mt-3 text-xs text-brand-muted">Sessione Stripe</p>
+                <p class="font-mono text-xs break-all">{{ o.stripeSessionId }}</p>
+              }
+            </section>
           </div>
         </div>
       }
     </div>
   `,
 })
-export class OrderDetailComponent implements OnInit {
+export class OrderDetailComponent {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly orderService = inject(OrderService);
   private readonly ui = inject(UiService);
-  private readonly cdr = inject(ChangeDetectorRef);
 
-  order: any | null = null;
-  loading = true;
-  error = '';
-  shortId = '';
+  readonly order = signal<(Order & { stripeSessionId?: string }) | null>(null);
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly error = signal('');
 
-  orderStatuses = Object.values(OrderStatus);
+  readonly customer = computed(() => customerName(this.order()?.customer));
+  readonly nextSteps = computed(() => NEXT[this.order()?.status ?? ''] ?? []);
 
-  ngOnInit(): void {
+  readonly code = shortId;
+  readonly statusOf = (s: string) => statusMeta(ORDER_STATUS, s);
+  readonly paymentOf = (s: string | undefined) => statusMeta(PAYMENT_STATUS, s);
+  readonly actionLabel = (s: string) => ACTION_LABEL[s] ?? s;
+
+  constructor() {
     const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.shortId = id.substring(0, 8);
-      this.loadOrder(id);
-    } else {
-      this.error = 'Invalid order ID.';
-      this.loading = false;
+    if (!id) {
+      this.error.set('Ordine non valido.');
+      this.loading.set(false);
+      return;
     }
-  }
-
-  private loadOrder(id: string): void {
     this.orderService.getOrderById(id).subscribe({
-      next: (order) => {
-        this.order = order;
-        this.loading = false;
-        this.cdr.detectChanges();
+      next: (o) => {
+        this.order.set(o);
+        this.loading.set(false);
       },
-      error: () => {
-        this.error = 'Failed to load order.';
-        this.loading = false;
-        this.cdr.detectChanges();
+      error: (err) => {
+        this.error.set(err?.status === 404 ? 'Ordine non trovato.' : 'Non è stato possibile caricare l\'ordine.');
+        this.loading.set(false);
       },
     });
   }
 
-  onStatusChange(newStatus: string): void {
-    if (!this.order) return;
-    const oldStatus = this.order.status;
+  sameAddress(a?: AddressSummary | null, b?: AddressSummary | null): boolean {
+    if (!a || !b) return false;
+    return a.id === b.id || (a.street === b.street && a.houseNumber === b.houseNumber && a.zipCode === b.zipCode && a.city === b.city);
+  }
 
-    this.orderService.updateOrderStatus(this.order.id, newStatus).subscribe({
-      next: (updatedOrder) => {
-        this.order = { ...this.order, status: updatedOrder.status };
-        this.ui.showSuccess(`Order status updated to ${this.formatStatus(newStatus)}`);
-        this.cdr.detectChanges();
+  async changeStatus(status: OrderStatus): Promise<void> {
+    const o = this.order();
+    if (!o) return;
+    const label = statusMeta(ORDER_STATUS, status).label.toLowerCase();
+    const ok = status === OrderStatus.CANCELLED
+      ? await this.ui.confirm(`Annullare l'ordine #${shortId(o.id)}?`,
+          `L'ordine di ${this.customer()} passerà ad "annullato". Il rimborso non è automatico: va fatto su Stripe.`, 'Annulla ordine', true)
+      : await this.ui.confirm(`Ordine #${shortId(o.id)}: ${label}?`, `Lo stato passerà a "${label}".`, this.actionLabel(status));
+    if (!ok) return;
+
+    this.saving.set(true);
+    this.orderService.updateOrderStatus(o.id, status).subscribe({
+      next: (updated) => {
+        this.order.set({ ...o, status: updated.status, paymentStatus: updated.paymentStatus ?? o.paymentStatus });
+        this.saving.set(false);
+        this.ui.showSuccess(`Ordine #${shortId(o.id)}: ${statusMeta(ORDER_STATUS, updated.status).label.toLowerCase()}.`);
       },
-      error: () => {
-        this.ui.showError('Failed to update order status');
-        // Rollback visivo in caso di errore
-        this.order.status = oldStatus;
-        this.cdr.detectChanges();
+      error: (err) => {
+        this.saving.set(false);
+        this.ui.showError(err?.error?.message && err.status !== 500 ? err.error.message : 'Cambio di stato non riuscito. Riprova.');
       },
     });
-  }
-
-  formatStatus(status: string): string {
-    if (!status) return '';
-    return status.charAt(0) + status.slice(1).toLowerCase();
-  }
-
-  getStatusColor(status: string): string {
-    switch(status) {
-      case 'PENDING':
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-      case 'PAID':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'PROCESSING':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'SHIPPED':
-        return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      case 'DELIVERED':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'CANCELLED':
-        return 'bg-red-100 text-red-800 border-red-200';
-      default:
-        return 'bg-white text-gray-900 border-gray-200';
-    }
-  }
-
-  printShippingLabel(): void {
-    this.ui.showInfo('Printing feature coming soon');
-  }
-
-  printDDT(): void {
-    this.ui.showInfo('Printing feature coming soon');
-  }
-
-  goBack(): void {
-    this.router.navigate(['/orders']);
   }
 }

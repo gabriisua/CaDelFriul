@@ -12,6 +12,7 @@ public class ProductResponse {
     private final String name;
     private final String description;
     private final BigDecimal price;
+    private final BigDecimal vatRate;
     private final int stockQuantity;
     private final boolean isAvailable;
     private final UUID categoryId;
@@ -25,6 +26,7 @@ public class ProductResponse {
         this.name = product.getName();
         this.description = product.getDescription();
         this.price = product.getPrice();
+        this.vatRate = product.getVatRate();
         this.stockQuantity = product.getStockQuantity();
         this.isAvailable = product.isAvailable();
         this.categoryId = product.getCategory() != null ? product.getCategory().getId() : null;
@@ -37,6 +39,7 @@ public class ProductResponse {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public BigDecimal getPrice() { return price; }
+    public BigDecimal getVatRate() { return vatRate; }
     public int getStockQuantity() { return stockQuantity; }
     public boolean isAvailable() { return isAvailable; }
     public UUID getCategoryId() { return categoryId; }

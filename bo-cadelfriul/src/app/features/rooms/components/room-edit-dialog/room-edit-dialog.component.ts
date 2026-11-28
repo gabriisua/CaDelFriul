@@ -12,38 +12,38 @@ import { environment } from '../../../../environments/environment';
     @if (open) {
       <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10 backdrop-blur-xs">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-6 max-h-[90vh] overflow-y-auto">
-          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ room ? 'Edit Room' : 'New Room' }}</h3>
+          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ room ? 'Modifica camera' : 'Nuova camera' }}</h3>
           <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Name</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Nome</label>
               <input formControlName="name" type="text" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Description</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Descrizione</label>
               <textarea formControlName="description" rows="3" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring"></textarea>
             </div>
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-brand-text mb-1">Price per Night</label>
+                <label class="block text-sm font-medium text-brand-text mb-1">Prezzo a notte (€)</label>
                 <input formControlName="pricePerNight" type="number" step="0.01" min="0" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
               </div>
               <div>
-                <label class="block text-sm font-medium text-brand-text mb-1">Capacity</label>
+                <label class="block text-sm font-medium text-brand-text mb-1">Ospiti massimi</label>
                 <input formControlName="capacity" type="number" min="1" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Amenities (comma-separated)</label>
-              <input formControlName="amenitiesText" type="text" placeholder="e.g. WiFi, Pool, Parking" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
+              <label class="block text-sm font-medium text-brand-text mb-1">Servizi (separati da virgola)</label>
+              <input formControlName="amenitiesText" type="text" placeholder="es. Wi-Fi, Colazione inclusa, Parcheggio" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Images</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Foto</label>
               @if (imagePreviewUrls.length > 0) {
                 <div class="flex gap-2 mt-2 flex-wrap">
                   @for (url of imagePreviewUrls; track url) {
                     <div class="relative">
                       <img [src]="url" class="h-20 w-20 rounded object-cover" />
-                      <button type="button" (click)="removeExistingImage(url)" class="absolute -top-1 -right-1 h-5 w-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center">×</button>
+                      <button type="button" (click)="removeExistingImage(url)" aria-label="Rimuovi foto" class="absolute -top-1 -right-1 h-5 w-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center">×</button>
                     </div>
                   }
                 </div>
@@ -60,8 +60,8 @@ import { environment } from '../../../../environments/environment';
               <input type="file" accept="image/*" multiple (change)="onFilesSelected($event)" class="mt-2 block w-full text-sm text-brand-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-secondary/50 file:text-brand-text hover:file:bg-brand-secondary" />
             </div>
             <div class="flex justify-end gap-3 pt-4">
-              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Cancel</button>
-              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Save</button>
+              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Annulla</button>
+              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Salva</button>
             </div>
           </form>
         </div>

@@ -1,62 +1,100 @@
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ReservationService } from '../../core/services/reservation.service';
-import { AdminRoomReservationResponse } from '../../core/models/reservation.model';
+import { UiService } from '../../core/services/ui.service';
+import { AdminRoomReservationResponse, AdminRoomReservationStatus } from '../../core/models/reservation.model';
+import { RESERVATION_STATUS, shortId, statusMeta } from '../../shared/labels';
+import { isoDay, nights } from '../../shared/format';
+
+type View = 'upcoming' | 'pending' | 'past' | 'cancelled' | 'all';
 
 @Component({
   selector: 'app-reservations-management',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CurrencyPipe, DatePipe, FormsModule],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h1 class="text-3xl font-bold text-brand-text font-heading">Reservations Management</h1>
+    <div class="max-w-6xl space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-bold font-heading">Prenotazioni</h1>
+          <p class="text-sm text-brand-muted mt-1">Soggiorni nelle camere, ordinati per data di arrivo.</p>
+        </div>
+        <label class="w-full sm:w-72">
+          <span class="sr-only">Cerca prenotazioni</span>
+          <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Cerca per ospite, camera o codice"
+            class="w-full px-3 py-2 text-sm bg-brand-surface border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-ring" />
+        </label>
       </div>
 
-      @if (loading) {
-        <div class="flex justify-center items-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label="Filtra le prenotazioni">
+        @for (v of views; track v.key) {
+          <button type="button" role="tab" [attr.aria-selected]="view() === v.key" (click)="view.set(v.key)"
+            [class]="view() === v.key
+              ? 'px-3 py-1.5 rounded-full text-sm border transition-colors bg-brand-text text-white border-brand-text'
+              : 'px-3 py-1.5 rounded-full text-sm border transition-colors bg-brand-surface border-brand-border hover:border-brand-text/40'">
+            {{ v.label }} <span class="num opacity-70">{{ counts()[v.key] }}</span>
+          </button>
+        }
+      </div>
+
+      @if (loading()) {
+        <div class="flex justify-center py-16" aria-label="Caricamento">
+          <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold"></div>
         </div>
-      } @else if (error) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p class="text-red-700">{{ error }}</p>
+      } @else if (error()) {
+        <div class="rounded-xl p-4 bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)] flex items-center justify-between gap-4" role="alert">
+          <span>{{ error() }}</span>
+          <button type="button" class="text-sm font-medium underline" (click)="load()">Riprova</button>
         </div>
-      } @else if (reservations.length === 0) {
-        <div class="bg-white/80 rounded-xl shadow p-8 text-center">
-          <p class="text-brand-muted">No reservations found.</p>
+      } @else if (visible().length === 0) {
+        <div class="rounded-xl border border-dashed border-brand-border p-10 text-center">
+          <p class="font-medium">{{ query() ? 'Nessuna prenotazione corrisponde alla ricerca.' : 'Nessuna prenotazione in questa vista.' }}</p>
         </div>
       } @else {
-        <div class="bg-white/80 rounded-xl shadow overflow-hidden">
-          <table class="min-w-full divide-y divide-brand-border">
-            <thead class="bg-brand-secondary/30">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">ID</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Room</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Customer</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Dates</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Total</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Status</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-brand-muted uppercase tracking-wider font-heading">Actions</th>
-            </tr>
+        <div class="bg-brand-surface rounded-xl border border-brand-border overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="border-b border-brand-border text-xs text-brand-muted">
+                <th scope="col" class="px-5 py-3 text-left font-semibold">Soggiorno</th>
+                <th scope="col" class="px-5 py-3 text-left font-semibold">Camera</th>
+                <th scope="col" class="px-5 py-3 text-left font-semibold">Ospite</th>
+                <th scope="col" class="px-5 py-3 text-right font-semibold">Totale</th>
+                <th scope="col" class="px-5 py-3 text-left font-semibold">Stato</th>
+                <th scope="col" class="px-5 py-3"><span class="sr-only">Azioni</span></th>
+              </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-brand-border">
-              @for (reservation of reservations; track reservation.id) {
-                <tr class="hover:bg-brand-bg/50">
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">{{ reservation.id.slice(0, 8) }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">{{ reservation.room.name }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">{{ reservation.customerEmail }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">{{ reservation.checkInDate }} → {{ reservation.checkOutDate }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">{{ reservation.totalPrice | currency:'EUR' }}</td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">
-                    <span [class]="getStatusBadgeClass(reservation.status)">{{ reservation.status }}</span>
+            <tbody class="divide-y divide-brand-border">
+              @for (r of visible(); track r.id) {
+                @let m = meta(r.status);
+                @let n = nightsOf(r);
+                <tr class="hover:bg-brand-bg/60 transition-colors" [class.text-brand-muted]="r.status === 'CANCELLED'">
+                  <td class="px-5 py-3 whitespace-nowrap">
+                    <span class="block font-medium num" [class.line-through]="r.status === 'CANCELLED'">
+                      {{ r.checkInDate | date: 'EEE d MMM' }} → {{ r.checkOutDate | date: 'EEE d MMM yyyy' }}
+                    </span>
+                    <span class="block text-xs text-brand-muted">
+                      {{ n === 1 ? '1 notte' : n + ' notti' }} · #{{ code(r.id) }}
+                      @if (r.checkInDate === today && r.status !== 'CANCELLED') { · <strong class="text-brand-gold">arriva oggi</strong> }
+                      @else if (r.checkInDate < today && r.checkOutDate > today && r.status === 'CONFIRMED') { · <strong class="text-brand-gold">in casa</strong> }
+                    </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-brand-text">
-                    @if (reservation.status === 'PENDING' || reservation.status === 'CONFIRMED') {
-                      <button
-                        (click)="cancelReservation(reservation.id)"
-                        class="px-3 py-1 text-xs font-medium rounded-md text-white bg-brand-destructive hover:opacity-80 focus:outline-none">
-                        Cancel
-                      </button>
+                  <td class="px-5 py-3 whitespace-nowrap">{{ r.room.name }}</td>
+                  <td class="px-5 py-3 whitespace-nowrap">{{ r.customerEmail }}</td>
+                  <td class="px-5 py-3 whitespace-nowrap text-right num font-medium">{{ r.totalPrice | currency: 'EUR' }}</td>
+                  <td class="px-5 py-3 whitespace-nowrap"><span [class]="'pill ' + m.tone">{{ m.label }}</span></td>
+                  <td class="px-5 py-3 whitespace-nowrap text-right">
+                    @if (busyId() === r.id) {
+                      <span class="text-xs text-brand-muted">Salvataggio…</span>
+                    } @else if (r.checkOutDate >= today) {
+                      @if (r.status === 'PENDING') {
+                        <button type="button" (click)="setStatus(r, 'CONFIRMED')"
+                          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-brand-border hover:bg-brand-bg">Conferma</button>
+                      }
+                      @if (r.status !== 'CANCELLED') {
+                        <button type="button" (click)="setStatus(r, 'CANCELLED')"
+                          class="ml-1 px-3 py-1.5 text-xs font-medium rounded-lg text-brand-destructive hover:bg-[var(--state-danger-bg)]">Annulla</button>
+                      }
                     }
                   </td>
                 </tr>
@@ -68,59 +106,94 @@ import { AdminRoomReservationResponse } from '../../core/models/reservation.mode
     </div>
   `,
 })
-export class ReservationsManagementComponent implements OnInit {
+export class ReservationsManagementComponent {
   private readonly reservationService = inject(ReservationService);
-  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly ui = inject(UiService);
 
-  reservations: AdminRoomReservationResponse[] = [];
-  loading = true;
-  error = '';
+  readonly today = isoDay();
+  readonly views: { key: View; label: string }[] = [
+    { key: 'upcoming', label: 'Prossime' },
+    { key: 'pending', label: 'In attesa di pagamento' },
+    { key: 'past', label: 'Passate' },
+    { key: 'cancelled', label: 'Annullate' },
+    { key: 'all', label: 'Tutte' },
+  ];
 
-  ngOnInit(): void {
-    this.loadReservations();
-  }
+  readonly reservations = signal<AdminRoomReservationResponse[]>([]);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly view = signal<View>('upcoming');
+  readonly query = signal('');
+  readonly busyId = signal<string | null>(null);
 
-  private loadReservations(): void {
-    this.reservationService.getAdminReservations().subscribe({
-      next: (reservations) => {
-        this.reservations = reservations;
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.error = 'Failed to load reservations.';
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  cancelReservation(id: string): void {
-    this.reservationService.updateReservationStatus(id, 'CANCELLED').subscribe({
-      next: (updated) => {
-        this.reservations = this.reservations.map((r) =>
-          r.id === updated.id ? updated : r,
-        );
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.error = 'Failed to cancel reservation.';
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  getStatusBadgeClass(status: string): string {
-    const base = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ';
-    switch (status) {
-      case 'PENDING':
-        return `${base}bg-yellow-100 text-yellow-800`;
-      case 'CONFIRMED':
-        return `${base}bg-green-100 text-green-800`;
-      case 'CANCELLED':
-        return `${base}bg-red-100 text-red-800`;
-      default:
-        return `${base}bg-gray-100 text-gray-800`;
+  private matches(r: AdminRoomReservationResponse, v: View): boolean {
+    switch (v) {
+      case 'upcoming': return r.status !== 'CANCELLED' && r.checkOutDate >= this.today;
+      case 'pending': return r.status === 'PENDING';
+      case 'past': return r.status !== 'CANCELLED' && r.checkOutDate < this.today;
+      case 'cancelled': return r.status === 'CANCELLED';
+      default: return true;
     }
+  }
+
+  readonly counts = computed(() => {
+    const list = this.reservations();
+    return Object.fromEntries(this.views.map((v) => [v.key, list.filter((r) => this.matches(r, v.key)).length])) as Record<View, number>;
+  });
+
+  readonly visible = computed(() => {
+    const v = this.view();
+    const q = this.query().trim().toLowerCase();
+    const list = this.reservations()
+      .filter((r) => this.matches(r, v))
+      .filter((r) => !q || [r.customerEmail, r.room?.name, r.id].some((s) => s?.toLowerCase().includes(q)));
+    // Le passate dalla più recente, le altre in ordine di arrivo
+    return [...list].sort((a, b) => v === 'past' || v === 'cancelled'
+      ? b.checkInDate.localeCompare(a.checkInDate)
+      : a.checkInDate.localeCompare(b.checkInDate));
+  });
+
+  readonly meta = (s: string) => statusMeta(RESERVATION_STATUS, s);
+  readonly code = shortId;
+  readonly nightsOf = (r: AdminRoomReservationResponse) => nights(r.checkInDate, r.checkOutDate);
+
+  constructor() {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.reservationService.getAdminReservations().subscribe({
+      next: (list) => {
+        this.reservations.set(list);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.error.set(err?.status === 403 ? 'Il tuo ruolo non può vedere le prenotazioni.' : 'Non è stato possibile caricare le prenotazioni.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  async setStatus(r: AdminRoomReservationResponse, status: AdminRoomReservationStatus): Promise<void> {
+    const when = `${r.room.name}, ${new Date(r.checkInDate).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`;
+    const ok = status === 'CANCELLED'
+      ? await this.ui.confirm('Annullare la prenotazione?', `${when} per ${r.customerEmail}. La camera tornerà disponibile. L'eventuale rimborso va gestito su Stripe.`, 'Annulla prenotazione', true)
+      : await this.ui.confirm('Confermare la prenotazione?', `${when} per ${r.customerEmail}. Usalo solo se il pagamento è stato ricevuto fuori dal sito.`, 'Conferma prenotazione');
+    if (!ok) return;
+
+    this.busyId.set(r.id);
+    this.reservationService.updateReservationStatus(r.id, status).subscribe({
+      next: (updated) => {
+        this.reservations.update((list) => list.map((x) => (x.id === updated.id ? { ...x, status: updated.status } : x)));
+        this.busyId.set(null);
+        this.ui.showSuccess(status === 'CANCELLED' ? 'Prenotazione annullata.' : 'Prenotazione confermata.');
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.ui.showError(err?.error?.message && err.status !== 500 ? err.error.message : 'Modifica non riuscita. Riprova.');
+      },
+    });
   }
 }

@@ -7,20 +7,20 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     @if (open) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10 backdrop-blur-xs">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm mx-4 p-6">
-          <h3 class="text-lg font-semibold text-brand-text font-heading mb-2">{{ title }}</h3>
-          <p class="text-brand-muted mb-6">{{ message }}</p>
-          <div class="flex justify-end gap-3">
-            <button
-              class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg"
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+        <div class="bg-brand-surface rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.18)] w-full max-w-md p-6" role="alertdialog" aria-modal="true">
+          <h2 class="text-lg font-semibold mb-2">{{ title }}</h2>
+          <p class="text-sm text-brand-muted mb-6">{{ message }} L'operazione non si può annullare.</p>
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button"
+              class="px-4 py-2 text-sm font-medium rounded-lg border border-brand-border hover:bg-brand-bg"
               (click)="cancel.emit()">
-              Cancel
+              Torna indietro
             </button>
-            <button
-              class="px-4 py-2 text-sm font-medium text-brand-destructive bg-brand-destructive/10 hover:bg-brand-destructive/20 rounded-lg"
+            <button type="button"
+              class="px-4 py-2 text-sm font-semibold rounded-lg text-white bg-brand-destructive hover:opacity-90"
               (click)="confirm.emit()">
-              Delete
+              Elimina
             </button>
           </div>
         </div>
@@ -30,8 +30,8 @@ import { CommonModule } from '@angular/common';
 })
 export class ConfirmDialogComponent {
   @Input() open = false;
-  @Input() title = 'Confirm';
-  @Input() message = 'Are you sure?';
+  @Input() title = 'Conferma';
+  @Input() message = 'Confermi?';
   @Output() confirm = new EventEmitter<void>();
   @Output() cancel = new EventEmitter<void>();
 }

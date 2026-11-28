@@ -9,6 +9,7 @@ public class ProductRequest {
     private String name;
     private String description;
     private BigDecimal price;
+    private BigDecimal vatRate; // null = lascia invariata (default 22%)
     private int stockQuantity;
     private boolean isAvailable;
     private UUID categoryId;
@@ -22,6 +23,9 @@ public class ProductRequest {
 
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
+
+    public BigDecimal getVatRate() { return vatRate; }
+    public void setVatRate(BigDecimal vatRate) { this.vatRate = vatRate; }
 
     public int getStockQuantity() { return stockQuantity; }
     public void setStockQuantity(int stockQuantity) { this.stockQuantity = stockQuantity; }

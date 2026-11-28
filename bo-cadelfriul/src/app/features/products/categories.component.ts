@@ -11,23 +11,23 @@ import { CategoryEditDialogComponent } from './components/category-edit-dialog/c
   standalone: true,
   imports: [CommonModule, DataGridComponent, ConfirmDialogComponent, CategoryEditDialogComponent],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h1 class="text-3xl font-bold text-brand-text font-heading">Categories Management</h1>
-        <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg" (click)="openEditDialog(null)">+ Add Category</button>
+    <div class="max-w-6xl space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 class="text-3xl font-bold font-heading">Categorie</h1>
+        <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg" (click)="openEditDialog(null)">Nuova categoria</button>
       </div>
 
       @if (loading) {
         <div class="flex justify-center items-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+          <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold" aria-label="Caricamento"></div>
         </div>
       } @else if (error) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p class="text-red-700">{{ error }}</p>
+        <div class="rounded-xl p-4 bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]" role="alert">
+          <p>{{ error }}</p>
         </div>
       } @else if (categories.length === 0) {
-        <div class="bg-white/80 rounded-xl shadow p-8 text-center">
-          <p class="text-brand-muted">No categories found.</p>
+        <div class="rounded-xl border border-dashed border-brand-border p-10 text-center">
+          <p class="font-medium">Nessuna categoria. Creane una per organizzare i prodotti.</p>
         </div>
       } @else {
         <app-data-grid [data]="categories" [columns]="columns" [actions]="actions"></app-data-grid>
@@ -36,8 +36,8 @@ import { CategoryEditDialogComponent } from './components/category-edit-dialog/c
 
     <app-confirm-dialog
       [open]="showConfirmDialog"
-      title="Delete Category"
-      [message]="'Are you sure you want to delete ' + (categoryToDelete?.name ?? '') + '?'"
+      title="Eliminare la categoria?"
+      [message]="'Stai per eliminare ' + (categoryToDelete?.name ?? '') + '?'"
       (confirm)="onConfirmDelete()"
       (cancel)="showConfirmDialog = false">
     </app-confirm-dialog>
@@ -65,13 +65,13 @@ export class CategoriesComponent implements OnInit {
 
   columns: GridColumn[] = [
     { header: 'ID', field: 'id', type: 'text' },
-    { header: 'Name', field: 'name', type: 'text' },
-    { header: 'Description', field: 'description', type: 'text' },
+    { header: 'Nome', field: 'name', type: 'text' },
+    { header: 'Descrizione', field: 'description', type: 'text' },
   ];
 
   actions: GridAction[] = [
-    { label: 'Edit', icon: 'edit', action: (row) => this.openEditDialog(row) },
-    { label: 'Delete', icon: 'delete', action: (row) => this.openConfirmDialog(row) },
+    { label: 'Modifica', icon: 'edit', action: (row) => this.openEditDialog(row) },
+    { label: 'Elimina', icon: 'delete', danger: true, action: (row) => this.openConfirmDialog(row) },
   ];
 
   ngOnInit(): void {
@@ -97,7 +97,7 @@ export class CategoriesComponent implements OnInit {
         this.loadCategories();
       },
       error: () => {
-        this.error = 'Failed to delete category.';
+        this.error = 'Eliminazione della categoria non riuscita.';
         this.showConfirmDialog = false;
         this.cdr.detectChanges();
       },
@@ -113,7 +113,7 @@ export class CategoriesComponent implements OnInit {
           this.loadCategories();
         },
         error: () => {
-          this.error = 'Failed to update category.';
+          this.error = 'Salvataggio della categoria non riuscito.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -125,7 +125,7 @@ export class CategoriesComponent implements OnInit {
           this.loadCategories();
         },
         error: () => {
-          this.error = 'Failed to create category.';
+          this.error = 'Creazione della categoria non riuscita.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -141,7 +141,7 @@ export class CategoriesComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.error = 'Failed to load categories.';
+        this.error = 'Non è stato possibile caricare le categorie.';
         this.loading = false;
         this.cdr.detectChanges();
       },

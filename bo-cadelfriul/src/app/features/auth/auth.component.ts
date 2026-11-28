@@ -1,50 +1,56 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [ReactiveFormsModule],
   template: `
-    <div class="min-h-screen flex items-center justify-center bg-brand-bg">
-      <div class="bg-white p-8 rounded-xl shadow-md w-96">
-        <h1 class="text-2xl font-bold text-center mb-6 font-heading">Admin Login</h1>
-        <form [formGroup]="form" (ngSubmit)="onSubmit()">
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-brand-text mb-2">Email</label>
-            <input
-              type="email"
-              formControlName="email"
-              class="w-full px-3 py-2 border border-brand-border rounded focus:outline-none focus:ring-2 focus:ring-brand-ring" />
-            @if (form.get('email')?.touched && form.get('email')?.errors?.['required']) {
-              <p class="text-red-500 text-xs mt-1">Email is required</p>
+    <main class="min-h-screen flex items-center justify-center bg-brand-bg px-4">
+      <div class="w-full max-w-sm">
+        <div class="text-center mb-8">
+          <p class="text-3xl font-heading font-bold text-brand-text">Ca' del Friul</p>
+          <p class="text-sm text-brand-muted mt-1">Gestione di camere, negozio e ospiti</p>
+        </div>
+        <div class="bg-brand-surface p-8 rounded-2xl border border-brand-border shadow-[0_8px_24px_rgba(55,48,42,0.08)]">
+          <h1 class="text-xl font-semibold mb-6">Accedi al backoffice</h1>
+          <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+            <div class="mb-4">
+              <label for="email" class="block text-sm font-medium mb-1.5">Email</label>
+              <input id="email" type="email" formControlName="email" autocomplete="username"
+                class="w-full px-3 py-2.5 bg-white border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-ring" />
+              @if (form.get('email')?.touched && form.get('email')?.invalid) {
+                <p class="text-brand-destructive text-xs mt-1">Inserisci la tua email.</p>
+              }
+            </div>
+            <div class="mb-6">
+              <label for="password" class="block text-sm font-medium mb-1.5">Password</label>
+              <div class="relative">
+                <input id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password"
+                  class="w-full px-3 py-2.5 pr-20 bg-white border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-ring" />
+                <button type="button" (click)="showPassword.set(!showPassword())"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-medium text-brand-gold hover:underline"
+                  [attr.aria-pressed]="showPassword()">
+                  {{ showPassword() ? 'Nascondi' : 'Mostra' }}
+                </button>
+              </div>
+              @if (form.get('password')?.touched && form.get('password')?.invalid) {
+                <p class="text-brand-destructive text-xs mt-1">Inserisci la password.</p>
+              }
+            </div>
+            @if (error()) {
+              <p class="mb-4 px-3 py-2 rounded-lg text-sm bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]" role="alert">{{ error() }}</p>
             }
-          </div>
-          <div class="mb-6">
-            <label class="block text-sm font-medium text-brand-text mb-2">Password</label>
-            <input
-              type="password"
-              formControlName="password"
-              class="w-full px-3 py-2 border border-brand-border rounded focus:outline-none focus:ring-2 focus:ring-brand-ring" />
-            @if (form.get('password')?.touched && form.get('password')?.errors?.['required']) {
-              <p class="text-red-500 text-xs mt-1">Password is required</p>
-            }
-          </div>
-          @if (error) {
-            <p class="text-red-500 text-sm mb-4">{{ error }}</p>
-          }
-          <button
-            type="submit"
-            [disabled]="loading"
-            class="w-full bg-brand-primary text-brand-text py-2 rounded hover:opacity-80 transition-colors font-medium disabled:opacity-50">
-            {{ loading ? 'Logging in...' : 'Login' }}
-          </button>
-        </form>
+            <button type="submit" [disabled]="loading()"
+              class="w-full bg-brand-text text-white py-2.5 rounded-lg font-semibold hover:bg-black transition-colors disabled:opacity-60">
+              {{ loading() ? 'Accesso in corso…' : 'Accedi' }}
+            </button>
+          </form>
+        </div>
       </div>
-    </div>
+    </main>
   `,
 })
 export class AuthComponent {
@@ -53,12 +59,13 @@ export class AuthComponent {
   private readonly router = inject(Router);
 
   form: FormGroup = this.fb.group({
-    email: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
 
-  error = '';
-  loading = false;
+  readonly error = signal('');
+  readonly loading = signal(false);
+  readonly showPassword = signal(false);
 
   onSubmit(): void {
     if (this.form.invalid) {
@@ -66,17 +73,20 @@ export class AuthComponent {
       return;
     }
 
-    this.loading = true;
-    this.error = '';
+    this.loading.set(true);
+    this.error.set('');
 
     this.authService.login(this.form.value).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: (err) => {
-        this.loading = false;
-        if (err.status === 401) {
-          this.error = 'Invalid email or password';
+        this.loading.set(false);
+        const msg: string | undefined = err?.error?.message;
+        if (err.status === 400 || err.status === 401) {
+          this.error.set(msg === 'Invalid email or password' || !msg ? 'Email o password non corretti.' : msg);
+        } else if (err.status === 0) {
+          this.error.set('Server non raggiungibile. Controlla la connessione e riprova.');
         } else {
-          this.error = 'An error occurred. Please try again.';
+          this.error.set('Accesso non riuscito. Riprova tra qualche istante.');
         }
       },
     });

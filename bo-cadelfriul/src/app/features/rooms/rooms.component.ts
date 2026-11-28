@@ -11,23 +11,23 @@ import { RoomEditDialogComponent } from './components/room-edit-dialog/room-edit
   standalone: true,
   imports: [CommonModule, DataGridComponent, ConfirmDialogComponent, RoomEditDialogComponent],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h1 class="text-3xl font-bold text-brand-text font-heading">Rooms Management</h1>
-        <button class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg" (click)="openCreate()">+ Add Room</button>
+    <div class="max-w-6xl space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 class="text-3xl font-bold font-heading">Camere</h1>
+        <button class="px-4 py-2 text-sm font-semibold text-white bg-brand-text hover:bg-black rounded-lg" (click)="openCreate()">Nuova camera</button>
       </div>
 
       @if (loading) {
         <div class="flex justify-center items-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-primary"></div>
+          <div class="animate-spin rounded-full h-8 w-8 border-2 border-brand-secondary border-t-brand-gold" aria-label="Caricamento"></div>
         </div>
       } @else if (error) {
-        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p class="text-red-700">{{ error }}</p>
+        <div class="rounded-xl p-4 bg-[var(--state-danger-bg)] text-[var(--state-danger-fg)]" role="alert">
+          <p>{{ error }}</p>
         </div>
       } @else if (rooms.length === 0) {
-        <div class="bg-white/80 rounded-xl shadow p-8 text-center">
-          <p class="text-brand-muted">No rooms found.</p>
+        <div class="rounded-xl border border-dashed border-brand-border p-10 text-center">
+          <p class="font-medium">Nessuna camera. Aggiungi la prima per renderla prenotabile.</p>
         </div>
       } @else {
         <app-data-grid [data]="rooms" [columns]="columns" [actions]="actions"></app-data-grid>
@@ -36,8 +36,8 @@ import { RoomEditDialogComponent } from './components/room-edit-dialog/room-edit
 
     <app-confirm-dialog
       [open]="showConfirmDialog"
-      title="Delete Room"
-      [message]="'Are you sure you want to delete ' + (roomToDelete?.name ?? '') + '?'"
+      title="Eliminare la camera?"
+      [message]="'Stai per eliminare ' + (roomToDelete?.name ?? '') + '?'"
       (confirm)="onConfirmDelete()"
       (cancel)="showConfirmDialog = false">
     </app-confirm-dialog>
@@ -64,15 +64,15 @@ export class RoomsComponent implements OnInit {
   roomToEdit: Room | null = null;
 
   columns: GridColumn[] = [
-    { header: 'Image', field: 'coverImage', type: 'image' },
-    { header: 'Name', field: 'name', type: 'text' },
-    { header: 'Price/Night', field: 'pricePerNight', type: 'currency' },
-    { header: 'Capacity', field: 'capacity', type: 'number' },
+    { header: 'Foto', field: 'coverImage', type: 'image' },
+    { header: 'Nome', field: 'name', type: 'text' },
+    { header: 'Prezzo a notte', field: 'pricePerNight', type: 'currency' },
+    { header: 'Ospiti', field: 'capacity', type: 'number' },
   ];
 
   actions: GridAction[] = [
-    { label: 'Edit', icon: 'edit', action: (row) => this.openEdit(row) },
-    { label: 'Delete', icon: 'delete', action: (row) => this.openDelete(row) },
+    { label: 'Modifica', icon: 'edit', action: (row) => this.openEdit(row) },
+    { label: 'Elimina', icon: 'delete', danger: true, action: (row) => this.openDelete(row) },
   ];
 
   ngOnInit(): void {
@@ -98,14 +98,14 @@ export class RoomsComponent implements OnInit {
     if (!this.roomToDelete) return;
     this.roomService.deleteRoom(this.roomToDelete.id).subscribe({
       next: () => {
-        console.log('Room deleted successfully');
+        console.log('Camera eliminata.');
         this.showConfirmDialog = false;
         this.roomToDelete = null;
         this.loadRooms();
       },
       error: (err) => {
         console.error('Failed to delete room:', err);
-        this.error = 'Failed to delete room.';
+        this.error = 'Eliminazione della camera non riuscita.';
         this.showConfirmDialog = false;
         this.cdr.detectChanges();
       },
@@ -116,7 +116,7 @@ export class RoomsComponent implements OnInit {
     if (this.roomToEdit) {
       this.roomService.updateRoom(this.roomToEdit.id, data.roomData).subscribe({
         next: (updatedRoom) => {
-          console.log('Room updated successfully:', updatedRoom);
+          console.log('Camera aggiornata:', updatedRoom);
           if (data.imageFiles && data.imageFiles.length > 0) {
             this.uploadImages(updatedRoom.id, data.imageFiles);
           } else {
@@ -127,7 +127,7 @@ export class RoomsComponent implements OnInit {
         },
         error: (err) => {
           console.error('Failed to update room:', err);
-          this.error = 'Failed to update room.';
+          this.error = 'Salvataggio della camera non riuscito.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -135,7 +135,7 @@ export class RoomsComponent implements OnInit {
     } else {
       this.roomService.createRoom(data.roomData).subscribe({
         next: (createdRoom) => {
-          console.log('Room created successfully:', createdRoom);
+          console.log('Camera creata:', createdRoom);
           if (data.imageFiles && data.imageFiles.length > 0) {
             this.uploadImages(createdRoom.id, data.imageFiles);
           } else {
@@ -145,7 +145,7 @@ export class RoomsComponent implements OnInit {
         },
         error: (err) => {
           console.error('Failed to create room:', err);
-          this.error = 'Failed to create room.';
+          this.error = 'Creazione della camera non riuscita.';
           this.showEditDialog = false;
           this.cdr.detectChanges();
         },
@@ -158,14 +158,14 @@ export class RoomsComponent implements OnInit {
     files.forEach(file => formData.append('files', file));
     this.roomService.uploadImages(roomId, formData).subscribe({
       next: () => {
-        console.log('Images uploaded successfully');
+        console.log('Foto caricate.');
         this.showEditDialog = false;
         this.roomToEdit = null;
         this.loadRooms();
       },
       error: (err) => {
         console.error('Failed to upload images:', err);
-        this.error = 'Failed to upload images.';
+        this.error = 'Caricamento delle foto non riuscito.';
         this.showEditDialog = false;
         this.cdr.detectChanges();
       },
@@ -184,7 +184,7 @@ export class RoomsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.error = 'Failed to load rooms.';
+        this.error = 'Non è stato possibile caricare le camere.';
         this.loading = false;
         this.cdr.detectChanges();
       },

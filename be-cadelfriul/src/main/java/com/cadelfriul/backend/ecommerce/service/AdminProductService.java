@@ -112,6 +112,7 @@ public class AdminProductService {
         if (request.getName() != null) product.setName(request.getName());
         if (request.getDescription() != null) product.setDescription(request.getDescription());
         if (request.getPrice() != null) product.setPrice(request.getPrice());
+        if (request.getVatRate() != null) product.setVatRate(request.getVatRate());
         product.setStockQuantity(request.getStockQuantity());
         product.setAvailable(request.isAvailable());
         if (request.getCategoryId() != null) {

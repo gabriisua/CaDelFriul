@@ -12,6 +12,8 @@ export interface ConfirmState {
   isOpen: boolean;
   title: string;
   message: string;
+  confirmLabel?: string;
+  danger?: boolean;
   resolve?: (value: boolean) => void;
 }
 
@@ -34,7 +36,7 @@ export class UiService {
     const toast: Toast = { id, type, message, title };
     this.toastsSubject.next([...this.toastsSubject.value, toast]);
     this.ngZone.run(() => {
-      setTimeout(() => this.removeToast(id), 3000);
+      setTimeout(() => this.removeToast(id), type === 'error' ? 6000 : 3500);
     });
   }
 
@@ -50,9 +52,10 @@ export class UiService {
     this.showToast('info', message, title);
   }
 
-  confirm(title: string, message: string): Promise<boolean> {
+  /** Chiede conferma. confirmLabel nomina l'azione ("Annulla prenotazione"), danger la colora di rosso. */
+  confirm(title: string, message: string, confirmLabel = 'Conferma', danger = false): Promise<boolean> {
     return new Promise((resolve) => {
-      this.confirmSubject.next({ isOpen: true, title, message, resolve });
+      this.confirmSubject.next({ isOpen: true, title, message, confirmLabel, danger, resolve });
     });
   }
 

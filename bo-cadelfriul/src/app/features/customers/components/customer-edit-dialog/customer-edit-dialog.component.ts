@@ -11,15 +11,15 @@ import { Customer } from '../../../../core/models/customer.model';
     @if (open) {
       <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10 backdrop-blur-xs">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-6">
-          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ customer ? 'Edit Customer' : 'New Customer' }}</h3>
+          <h3 class="text-lg font-semibold text-brand-text font-heading mb-4">{{ customer ? 'Modifica cliente' : 'Nuovo cliente' }}</h3>
           <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-brand-text mb-1">First Name</label>
+                <label class="block text-sm font-medium text-brand-text mb-1">Nome</label>
                 <input formControlName="firstName" type="text" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
               </div>
               <div>
-                <label class="block text-sm font-medium text-brand-text mb-1">Last Name</label>
+                <label class="block text-sm font-medium text-brand-text mb-1">Cognome</label>
                 <input formControlName="lastName" type="text" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
               </div>
             </div>
@@ -28,16 +28,16 @@ import { Customer } from '../../../../core/models/customer.model';
               <input formControlName="email" type="email" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-brand-text mb-1">Phone</label>
+              <label class="block text-sm font-medium text-brand-text mb-1">Telefono</label>
               <input formControlName="phone" type="tel" class="w-full border border-brand-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-ring" />
             </div>
             <div class="flex items-center gap-2">
               <input formControlName="active" type="checkbox" id="active" class="h-4 w-4 text-brand-primary border-brand-border rounded focus:ring-brand-ring" />
-              <label for="active" class="text-sm font-medium text-brand-text">Active</label>
+              <label for="active" class="text-sm font-medium text-brand-text">Account attivo</label>
             </div>
             <div class="flex justify-end gap-3 pt-4">
-              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Cancel</button>
-              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Save</button>
+              <button type="button" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-secondary hover:opacity-80 rounded-lg" (click)="cancel.emit()">Annulla</button>
+              <button type="submit" [disabled]="form.invalid" class="px-4 py-2 text-sm font-medium text-brand-text bg-brand-primary hover:opacity-80 rounded-lg font-medium disabled:opacity-50">Salva</button>
             </div>
           </form>
         </div>

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap');
 
 @import 'tailwindcss';
 
@@ -7,10 +7,26 @@
   --color-brand-primary: #c59860;
   --color-brand-text: #37302a;
   --color-brand-secondary: #ded7cf;
-  --color-brand-muted: #808080;
-  --color-brand-border: #ebebeb;
-  --color-brand-destructive: #c4382d;
-  --color-brand-ring: #aaaaaa;
+  /* Testo secondario: 5.5:1 sul fondo crema (il grigio #808080 era 3.6:1) */
+  --color-brand-muted: #6b6158;
+  --color-brand-border: #e6ded4;
+  --color-brand-destructive: #b3362b;
+  --color-brand-ring: #8a6430;
+  /* Oro leggibile come testo/link: 4.8:1 sul crema, 5.3:1 sul bianco */
+  --color-brand-gold: #8a6430;
+  --color-brand-surface: #ffffff;
+
+  /* Stati: tinte calde e testo scuro della stessa famiglia (tutti >= 6:1) */
+  --state-neutral-bg: #eee8e0;
+  --state-neutral-fg: #5a5148;
+  --state-gold-bg: #f6e9d2;
+  --state-gold-fg: #6f4e1f;
+  --state-info-bg: #e6edf2;
+  --state-info-fg: #2f4b63;
+  --state-success-bg: #e3efe2;
+  --state-success-fg: #2f5a2c;
+  --state-danger-bg: #f6e2df;
+  --state-danger-fg: #8f2a21;
 }
 
 @theme inline {
@@ -22,6 +38,8 @@
   --color-brand-border: var(--color-brand-border);
   --color-brand-destructive: var(--color-brand-destructive);
   --color-brand-ring: var(--color-brand-ring);
+  --color-brand-gold: var(--color-brand-gold);
+  --color-brand-surface: var(--color-brand-surface);
   --font-heading: 'Playfair Display', serif;
 }
 
@@ -29,3 +47,44 @@ body {
   background-color: var(--color-brand-bg);
   color: var(--color-brand-text);
 }
+
+::selection {
+  background: #ecd9b8;
+  color: var(--color-brand-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-ring);
+  outline-offset: 2px;
+}
+
+/* Cifre allineate nelle tabelle e negli importi */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pillole di stato condivise */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--state-neutral-bg);
+  color: var(--state-neutral-fg);
+}
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill.gold { background: var(--state-gold-bg); color: var(--state-gold-fg); }
+.pill.info { background: var(--state-info-bg); color: var(--state-info-fg); }
+.pill.success { background: var(--state-success-bg); color: var(--state-success-fg); }
+.pill.danger { background: var(--state-danger-bg); color: var(--state-danger-fg); }
