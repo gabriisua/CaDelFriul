@@ -45,7 +45,7 @@ export default function Header() {
               href="/"
               className="font-heading text-xl font-semibold tracking-tight text-foreground"
           >
-            Ca&apos; Del Friul
+            Ca&apos; del Friul
           </Link>
 
           {/* Desktop nav */}

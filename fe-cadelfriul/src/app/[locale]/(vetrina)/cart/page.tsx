@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
@@ -17,6 +17,9 @@ export default function CartPage() {
   const { isAuthenticated, loading } = useAuth();
   const router = useRouter();
   const { items, cartTotal, updateQuantity, removeFromCart } = useCart();
+  const t = useTranslations("Cart");
+  const format = useFormatter();
+  const money = (n: number) => format.number(n, { style: "currency", currency: "EUR" });
 
   useEffect(() => {
     setIsMounted(true);
@@ -34,7 +37,7 @@ export default function CartPage() {
   useEffect(() => {
     if (isMounted && !loading && !isAuthenticated) {
       localStorage.removeItem("cadelfriul_cart");
-      router.push("/login");
+      router.push("/login?redirect=/cart");
     }
   }, [isMounted, loading, isAuthenticated, router]);
 
@@ -55,10 +58,10 @@ export default function CartPage() {
       <div className="mx-auto max-w-7xl px-4 py-24 md:px-8">
         <div className="flex flex-col items-center text-center">
           <h2 className="font-heading text-2xl font-semibold">
-            Please sign in to view your cart
+            {t("signInTitle")}
           </h2>
           <p className="mt-3 text-muted-foreground">
-            You need to be authenticated to access your shopping cart.
+            {t("authRequired")}
           </p>
           <Link
             href="/login"
@@ -67,7 +70,7 @@ export default function CartPage() {
               "mt-8"
             )}
           >
-            Sign In
+            {t("signIn")}
           </Link>
         </div>
       </div>
@@ -80,11 +83,10 @@ export default function CartPage() {
         <div className="flex flex-col items-center text-center">
           <ShoppingBag className="mb-6 size-16 text-muted-foreground/30" />
           <h1 className="font-heading text-3xl font-semibold">
-            Your cart is empty
+            {t("emptyTitle")}
           </h1>
           <p className="mt-3 text-muted-foreground">
-            Discover our curated selection of Friulian products and local
-            treasures.
+            {t("emptyText")}
           </p>
           <Link
             href="/shop"
@@ -93,7 +95,7 @@ export default function CartPage() {
               "mt-8"
             )}
           >
-            Browse Products
+            {t("browse")}
           </Link>
         </div>
       </div>
@@ -103,7 +105,7 @@ export default function CartPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
       <h1 className="font-heading text-3xl font-semibold md:text-4xl">
-        Shopping Cart
+        {t("title")}
       </h1>
       <p className="mt-3 text-muted-foreground">
         {items.length} {items.length === 1 ? "item" : "items"} in your cart
@@ -132,7 +134,7 @@ export default function CartPage() {
                     {item.productName}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    &euro;{item.price.toFixed(2)} each
+                    {t("each", { price: money(item.price) })}
                   </p>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
@@ -143,7 +145,7 @@ export default function CartPage() {
                       onClick={() =>
                         updateQuantity(item.productId, item.quantity - 1)
                       }
-                      aria-label="Decrease quantity"
+                      aria-label={t("less")}
                     >
                       <Minus className="size-3" />
                     </Button>
@@ -156,21 +158,21 @@ export default function CartPage() {
                       onClick={() =>
                         updateQuantity(item.productId, item.quantity + 1)
                       }
-                      aria-label="Increase quantity"
+                      aria-label={t("more")}
                     >
                       <Plus className="size-3" />
                     </Button>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-semibold">
-                      &euro;{(item.price * item.quantity).toFixed(2)}
+                      {money(item.price * item.quantity)}
                     </span>
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => removeFromCart(item.productId)}
-                      aria-label="Remove item"
+                      aria-label={t("remove")}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>
@@ -185,26 +187,26 @@ export default function CartPage() {
         <div className="lg:col-span-1">
           <div className="sticky top-24 rounded-lg border border-border p-6">
             <h2 className="font-heading text-lg font-semibold">
-              Order Summary
+              {t("summary")}
             </h2>
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
+                <span className="text-muted-foreground">{t("subtotal")}</span>
                 <span className="font-medium">
-                  &euro;{cartTotal.toFixed(2)}
+                  {money(cartTotal)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping</span>
+                <span className="text-muted-foreground">{t("shipping")}</span>
                 <span className="text-muted-foreground">
-                  {shippingLoading ? "Calculating..." : "Calculated at checkout"}
+                  {shippingLoading ? t("calculating") : t("atCheckout")}
                 </span>
               </div>
               <div className="border-t border-border pt-3">
                 <div className="flex justify-between text-base font-semibold">
-                  <span>Total</span>
+                  <span>{t("total")}</span>
                   <span className="text-accent">
-                    &euro;{cartTotal.toFixed(2)}
+                    {money(cartTotal)}
                   </span>
                 </div>
               </div>
@@ -216,13 +218,13 @@ export default function CartPage() {
                 "mt-6 w-full"
               )}
             >
-              Proceed to Checkout
+              {t("checkout")}
             </Link>
             <Link
               href="/shop"
               className="mt-3 block text-center text-sm text-muted-foreground hover:text-accent"
             >
-              Continue Shopping
+              {t("continue")}
             </Link>
           </div>
         </div>

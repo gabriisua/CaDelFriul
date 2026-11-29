@@ -1,121 +1,50 @@
-import Link from "next/link";
-import { Sparkles, Wine, ChefHat, Leaf, Search, Bike } from "lucide-react";
+import Image from "next/image";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ArrowRight } from "lucide-react";
 
-const experiences = [
-  {
-    title: "Spa & Wellness",
-    duration: "2 hours",
-    description:
-        "Rejuvenate body and mind with our signature treatments using local Friulian ingredients — honey, grapeseed oil, and mountain herbs.",
-    icon: Sparkles,
-    href: "#",
-    highlight: false,
-  },
-  {
-    title: "Wine Tasting",
-    duration: "1.5 hours",
-    description:
-        "Sample the finest Collio and Friuli wines guided by our resident sommelier, featuring vintages from nearby estates.",
-    icon: Wine,
-    href: "#",
-    highlight: false,
-  },
-  {
-    title: "Cooking Class",
-    duration: "3 hours",
-    description:
-        "Learn to prepare authentic Friulian dishes — from frico to gnocchi di susine — with our chef in the resort kitchen.",
-    icon: ChefHat,
-    href: "#",
-    highlight: false,
-  },
-  {
-    title: "Olive Grove Tour",
-    duration: "1 hour",
-    description:
-        "Stroll through our centuries-old olive groves and learn about traditional oil production, with a tasting of our own extra virgin olive oil.",
-    icon: Leaf,
-    href: "#",
-    highlight: false,
-  },
-  {
-    title: "Truffle Hunting",
-    duration: "4 hours",
-    description:
-        "Join a local trifolau and trained dogs in the woods of Friuli for an unforgettable truffle hunt, followed by a tasting.",
-    icon: Search,
-    href: "#",
-    highlight: false,
-  },
-  {
-    title: "Cycling the Collio",
-    duration: "Half day",
-    description:
-        "Explore the rolling hills of the Collio wine region on a guided e-bike tour, with stops at panoramic viewpoints and vineyards.",
-    icon: Bike,
-    href: "/experiences/e-bikes", // Il collegamento reale alla tua nuova pagina!
-    highlight: true,
-  },
-];
+import { Link } from "@/i18n/navigation";
+import { PHOTOS } from "@/lib/media";
+import { cn } from "@/lib/utils";
 
-export default function ExperiencesPage() {
+const SECTIONS = [
+  { key: "wellness", img: PHOTOS.wellness, href: "/contact" },
+  { key: "bikes", img: PHOTOS.bikeLight, href: "/experiences/e-bikes" },
+  { key: "group", img: PHOTOS.yoga, href: "/contact" },
+  { key: "training", img: PHOTOS.training, href: null },
+  { key: "farm", img: PHOTOS.herbs, href: "/shop" },
+] as const;
+
+export default async function ExperiencesPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("Experiences");
+
   return (
-      <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
-        <div className="mb-12 max-w-2xl">
-          <h1 className="font-heading text-4xl font-semibold text-brand-text md:text-5xl mb-4">
-            Experiences & Activities
-          </h1>
-          <p className="text-lg leading-relaxed text-brand-muted">
-            Immerse yourself in the culture, flavors, and landscapes of Friuli with our curated selection of experiences.
-          </p>
-        </div>
+    <div className="mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-20">
+      <header className="max-w-3xl">
+        <h1 className="font-heading text-4xl font-semibold leading-tight md:text-5xl">{t("title")}</h1>
+        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{t("intro")}</p>
+      </header>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {experiences.map((exp, index) => {
-            const Icon = exp.icon;
-            return (
-                <Link
-                    key={index}
-                    href={exp.href}
-                    className={`group flex flex-col rounded-2xl border bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg
-                ${
-                        exp.highlight
-                            ? "border-accent/50 ring-1 ring-accent/20"
-                            : "border-border"
-                    }
-              `}
-                >
-                  <div className="mb-4 flex items-center gap-4">
-                    <div
-                        className={`rounded-lg p-3 ${
-                            exp.highlight
-                                ? "bg-accent/10 text-accent"
-                                : "bg-muted text-muted-foreground"
-                        }`}
-                    >
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h2 className="font-heading text-xl font-semibold text-foreground transition-colors group-hover:text-accent">
-                      {exp.title}
-                    </h2>
-                  </div>
-
-                  <p className="mb-6 flex-grow text-sm leading-relaxed text-muted-foreground">
-                    {exp.description}
-                  </p>
-
-                  <div className="mt-auto flex items-center justify-between border-t border-border pt-4">
-                <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                  {exp.duration}
-                </span>
-                    <span className="flex items-center gap-1 text-sm font-medium text-accent opacity-0 transition-opacity group-hover:opacity-100">
-                  Discover <span aria-hidden="true">&rarr;</span>
-                </span>
-                  </div>
+      <div className="mt-16 space-y-20 md:space-y-28">
+        {SECTIONS.map((s, i) => (
+          <section key={s.key} id={s.key} className="grid scroll-mt-24 items-center gap-8 md:grid-cols-2 md:gap-16" aria-labelledby={`${s.key}-title`}>
+            <div className={cn("relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted", i % 2 === 1 && "md:order-2")}>
+              <Image src={s.img} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
+            </div>
+            <div>
+              <h2 id={`${s.key}-title`} className="font-heading text-3xl font-semibold">{t(`${s.key}.title`)}</h2>
+              <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{t(`${s.key}.text`)}</p>
+              <p className="mt-4 text-sm font-medium">{t(`${s.key}.how`)}</p>
+              {s.href && (
+                <Link href={s.href} className="mt-6 inline-flex items-center gap-2 font-medium text-gold-ink underline-offset-4 hover:underline">
+                  {t(`${s.key}.cta`)} <ArrowRight className="size-4" aria-hidden />
                 </Link>
-            );
-          })}
-        </div>
+              )}
+            </div>
+          </section>
+        ))}
       </div>
+    </div>
   );
 }

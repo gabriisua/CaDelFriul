@@ -2,7 +2,8 @@
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useFormatter, useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import {
   Dialog,
   DialogClose,
@@ -19,18 +20,13 @@ import { useCart } from "@/context/CartContext";
 import { fetchProduct, getImageUrl, type Product } from "@/lib/api";
 import { toast } from "sonner";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Droplets,
   ImageOff,
   Images,
-  Info,
   Minus,
-  Package,
   Plus,
   ShoppingCart,
-  Sparkles,
   X,
 } from "lucide-react";
 
@@ -100,6 +96,8 @@ export default function ProductDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const t = useTranslations("Product");
+  const format = useFormatter();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [mobileIndex, setMobileIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -123,7 +121,7 @@ export default function ProductDetailPage({
       .catch(() => {
         if (!cancelled) {
           setProduct(null);
-          setError("Failed to load product. Please try again later.");
+          setError("load");
         }
       })
       .finally(() => {
@@ -147,13 +145,7 @@ export default function ProductDetailPage({
   const handleAddToCart = () => {
     if (!product) return;
     if (!isAuthenticated) {
-      toast("Sign in to add items to your cart", {
-        description: "Create an account to start building your order.",
-        action: {
-          label: "Sign In",
-          onClick: () => router.push("/login"),
-        },
-      });
+      router.push(`/login?redirect=/shop/${product.id}`);
       return;
     }
     addToCart({
@@ -167,7 +159,7 @@ export default function ProductDetailPage({
       stockQuantity: product.stockQuantity,
       quantity,
     });
-    toast.success(`${product.name} added to cart`);
+    toast.success(t("added", { name: product.name }));
   };
 
   const scrollCarousel = (dir: "prev" | "next") => {
@@ -205,12 +197,12 @@ export default function ProductDetailPage({
         </div>
       ) : error && !product ? (
         <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
+          {t("loadError")}
         </div>
       ) : product ? (
         <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
           {/* Left column: image gallery */}
-          <section aria-label={`${product.name} photo gallery (${id})`}>
+          <section aria-label={t("gallery", { name: product.name })}>
             <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
               {/* Desktop gallery */}
               <div className="relative hidden md:block">
@@ -297,7 +289,7 @@ export default function ProductDetailPage({
                       className="mr-1.5 inline-block size-4"
                       aria-hidden
                     />
-                    Show all photos
+                    {t("allPhotos")}
                   </button>
                 )}
               </div>
@@ -326,7 +318,7 @@ export default function ProductDetailPage({
                 <button
                   type="button"
                   onClick={() => scrollCarousel("prev")}
-                  aria-label="Previous photo"
+                  aria-label={t("prevPhoto")}
                   className="absolute left-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition hover:bg-black/70"
                 >
                   <ChevronLeft className="size-5" />
@@ -334,7 +326,7 @@ export default function ProductDetailPage({
                 <button
                   type="button"
                   onClick={() => scrollCarousel("next")}
-                  aria-label="Next photo"
+                  aria-label={t("nextPhoto")}
                   className="absolute right-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition hover:bg-black/70"
                 >
                   <ChevronRight className="size-5" />
@@ -362,7 +354,7 @@ export default function ProductDetailPage({
                       className="mr-1.5 inline-block size-4"
                       aria-hidden
                     />
-                    Show all photos
+                    {t("allPhotos")}
                   </button>
                 )}
               </div>
@@ -396,15 +388,14 @@ export default function ProductDetailPage({
 
           {/* Right column: product info & buy section */}
           <div>
-            <p className="text-sm font-medium uppercase tracking-widest text-accent">
-              Estate Apothecary
-            </p>
-            <h1 className="mt-2 font-heading text-3xl font-semibold md:text-4xl">
+            {product.categoryName && <p className="text-sm text-muted-foreground">{product.categoryName}</p>}
+            <h1 className="mt-1 font-heading text-3xl font-semibold md:text-4xl">
               {product.name}
             </h1>
-            <p className="mt-4 text-3xl font-semibold text-accent">
-              €{product.price.toFixed(2)}
+            <p className="num mt-4 text-3xl font-semibold">
+              {format.number(product.price, { style: "currency", currency: "EUR" })}
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("shipping")}</p>
             <p className="mt-5 leading-relaxed text-muted-foreground">
               {product.description}
             </p>
@@ -412,17 +403,18 @@ export default function ProductDetailPage({
             <Separator className="my-8" />
 
             <div className="flex items-center gap-4">
-              <span className="text-sm text-muted-foreground">Quantity</span>
+              <span className="text-sm text-muted-foreground" id="qty-label">{t("quantity")}</span>
               <div className="flex items-center rounded-full border border-border">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   disabled={quantity <= 1}
+                  aria-label={t("less")}
                   className="flex size-10 items-center justify-center rounded-l-full disabled:opacity-40"
                 >
                   <Minus className="size-4" />
                 </button>
-                <span className="w-10 text-center text-sm font-semibold">
+                <span className="num w-10 text-center text-sm font-semibold" aria-live="polite" aria-labelledby="qty-label">
                   {quantity}
                 </span>
                 <button
@@ -431,6 +423,7 @@ export default function ProductDetailPage({
                     setQuantity((q) => Math.min(maxQuantity, q + 1))
                   }
                   disabled={quantity >= maxQuantity}
+                  aria-label={t("more")}
                   className="flex size-10 items-center justify-center rounded-r-full disabled:opacity-40"
                 >
                   <Plus className="size-4" />
@@ -441,8 +434,8 @@ export default function ProductDetailPage({
             {product.stockQuantity !== undefined &&
               product.stockQuantity <= 5 &&
               product.stockQuantity > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Only {product.stockQuantity} left in stock
+                <p className="mt-2 text-xs text-gold-ink">
+                  {t("lowStock", { count: product.stockQuantity })}
                 </p>
               )}
 
@@ -451,61 +444,31 @@ export default function ProductDetailPage({
               size="lg"
               className="mt-6 w-full"
               onClick={handleAddToCart}
-              disabled={
-                !product.available ||
-                !isAuthenticated ||
-                product.stockQuantity === 0
-              }
+              disabled={isAuthenticated && (!product.available || product.stockQuantity === 0)}
             >
               <ShoppingCart className="mr-2 size-4" />
               {!isAuthenticated
-                ? "Sign In to Buy"
+                ? t("signInToBuy")
                 : product.stockQuantity === 0
-                  ? "Out of Stock"
+                  ? t("soldOut")
                   : !product.available
-                    ? "Unavailable"
-                    : "Add to Cart"}
+                    ? t("unavailable")
+                    : t("add")}
             </Button>
 
             {product.attributes &&
               Object.keys(product.attributes).length > 0 && (
                 <>
                   <Separator className="my-8" />
-                  <h2 className="font-heading text-lg font-semibold">
-                    Product Details
-                  </h2>
-                  <div className="mt-4 divide-y divide-border border-y border-border">
-                    {Object.entries(product.attributes).map(([key, value]) => {
-                      const Icon =
-                        key === "ingredients"
-                          ? Droplets
-                          : key === "usage"
-                            ? Sparkles
-                            : key === "volume"
-                              ? Package
-                              : Info;
-                      return (
-                        <details key={key} className="group">
-                          <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                            <span className="flex items-center gap-2">
-                              <Icon
-                                className="size-4 text-accent"
-                                aria-hidden
-                              />
-                              {humanizeAttributeKey(key)}
-                            </span>
-                            <ChevronDown
-                              className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                              aria-hidden
-                            />
-                          </summary>
-                          <p className="pb-4 text-sm text-muted-foreground">
-                            {value}
-                          </p>
-                        </details>
-                      );
-                    })}
-                  </div>
+                  <h2 className="font-heading text-lg font-semibold">{t("details")}</h2>
+                  <dl className="mt-4 divide-y divide-border border-y border-border text-sm">
+                    {Object.entries(product.attributes).map(([key, value]) => (
+                      <div key={key} className="flex justify-between gap-6 py-3">
+                        <dt className="text-muted-foreground">{humanizeAttributeKey(key)}</dt>
+                        <dd className="text-right font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </>
               )}
           </div>

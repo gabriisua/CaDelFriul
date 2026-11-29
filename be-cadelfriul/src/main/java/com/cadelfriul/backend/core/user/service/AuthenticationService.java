@@ -128,7 +128,8 @@ public class AuthenticationService {
         boolean adminExists = adminRepository.existsByEmail(email);
 
         if (!customerExists && !adminExists) {
-            throw new RuntimeException("Email not found");
+            // Nessun errore: rispondere "email non trovata" permetterebbe di scoprire chi è registrato
+            return;
         }
 
         passwordResetTokenRepository.deleteByEmail(email);

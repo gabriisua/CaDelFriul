@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "@/i18n/navigation";
+import { useFormatter, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,6 +24,9 @@ import { MapPin, ShoppingBag } from "lucide-react";
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const t = useTranslations("Checkout");
+  const format = useFormatter();
+  const money = (n: number) => format.number(n, { style: "currency", currency: "EUR" });
   const { user, loading: authLoading } = useAuth();
   const { items, cartTotal } = useCart();
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -36,7 +40,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push("/login");
+      router.push("/login?redirect=/checkout");
     }
   }, [user, authLoading, router]);
 
@@ -49,7 +53,7 @@ export default function CheckoutPage() {
           if (defaultAddr) setSelectedAddressId(defaultAddr.id);
           else if (addr.length > 0) setSelectedAddressId(addr[0].id);
         })
-        .catch(() => setError("Failed to load your addresses."))
+        .catch(() => setError(t("addressesError")))
         .finally(() => setLoadingAddresses(false));
   }, [user]);
 
@@ -78,7 +82,7 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     if (!selectedAddressId) {
-      toast.error("Please select a shipping address.");
+      toast.error(t("selectAddress"));
       return;
     }
 
@@ -113,14 +117,14 @@ export default function CheckoutPage() {
           // Ora passiamo l'esatto messaggio del backend all'utente!
           toast.error(message);
         } else if (message?.toLowerCase().includes("address")) {
-          toast.error("Invalid shipping address. Please select a different address.");
+          toast.error(t("invalidAddress"));
         } else if (message?.toLowerCase().includes("product")) {
-          toast.error("One or more products are no longer available.");
+          toast.error(t("unavailable"));
         } else {
-          toast.error(message || "Failed to process checkout. Please try again.");
+          toast.error(message || t("failed"));
         }
       } else {
-        toast.error("Failed to process checkout. Please try again.");
+        toast.error(t("failed"));
       }
       setIsProcessing(false);
     }
@@ -150,10 +154,10 @@ export default function CheckoutPage() {
           <div className="flex flex-col items-center text-center">
             <ShoppingBag className="mb-6 size-16 text-muted-foreground/30" />
             <h1 className="font-heading text-3xl font-semibold">
-              Your cart is empty
+              {t("emptyTitle")}
             </h1>
             <p className="mt-3 text-muted-foreground">
-              Add some products before checking out.
+              {t("emptyText")}
             </p>
             <Link
                 href="/shop"
@@ -162,7 +166,7 @@ export default function CheckoutPage() {
                     "mt-8"
                 )}
             >
-              Browse Products
+              {t("browse")}
             </Link>
           </div>
         </div>
@@ -172,10 +176,10 @@ export default function CheckoutPage() {
   return (
       <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
         <h1 className="font-heading text-3xl font-semibold md:text-4xl">
-          Checkout
+          {t("title")}
         </h1>
         <p className="mt-3 text-muted-foreground">
-          Review your order and select a shipping address.
+          {t("intro")}
         </p>
 
         {error && (
@@ -188,7 +192,7 @@ export default function CheckoutPage() {
           {/* Left: Address selection */}
           <div className="lg:col-span-2">
             <h2 className="font-heading text-lg font-semibold">
-              Shipping Address
+              {t("address")}
             </h2>
             {loadingAddresses ? (
                 <div className="mt-4 space-y-3">
@@ -200,13 +204,13 @@ export default function CheckoutPage() {
                 <div className="mt-4 rounded-lg border border-dashed border-border p-6 text-center">
                   <MapPin className="mx-auto mb-3 size-8 text-muted-foreground/30" />
                   <p className="text-sm text-muted-foreground">
-                    No saved addresses found.
+                    {t("noAddresses")}
                   </p>
                   <Link
                       href="/dashboard/addresses"
-                      className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+                      className="mt-2 inline-block text-sm font-medium text-gold-ink hover:underline"
                   >
-                    Add an address in your dashboard
+                    {t("addAddress")}
                   </Link>
                 </div>
             ) : (
@@ -243,8 +247,8 @@ export default function CheckoutPage() {
                               </p>
                           )}
                           {addr.isDefaultShipping && (
-                              <span className="mt-1 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
-                        Default
+                              <span className="mt-1 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-gold-ink">
+                        {t("default")}
                       </span>
                           )}
                         </div>
@@ -258,7 +262,7 @@ export default function CheckoutPage() {
           <div className="lg:col-span-1">
             <div className="sticky top-24 rounded-lg border border-border p-6">
               <h2 className="font-heading text-lg font-semibold">
-                Order Summary
+                {t("summary")}
               </h2>
               <div className="mt-4 max-h-64 space-y-3 overflow-y-auto">
                 {items.map((item) => (
@@ -275,11 +279,11 @@ export default function CheckoutPage() {
                       <div className="flex-1 text-sm">
                         <p className="font-medium">{item.productName}</p>
                         <p className="text-muted-foreground">
-                          Qty: {item.quantity} &times; &euro;{item.price.toFixed(2)}
+                          {t("qty", { count: item.quantity, price: money(item.price) })}
                         </p>
                       </div>
                       <span className="text-sm font-medium">
-                    &euro;{(item.price * item.quantity).toFixed(2)}
+                    {money(item.price * item.quantity)}
                   </span>
                     </div>
                 ))}
@@ -287,24 +291,24 @@ export default function CheckoutPage() {
               <Separator className="my-4" />
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">{t("subtotal")}</span>
                   <span className="font-medium">
-                  &euro;{cartTotal.toFixed(2)}
+                  {money(cartTotal)}
                 </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Shipping</span>
+                  <span className="text-muted-foreground">{t("shipping")}</span>
                   <span className="font-medium">
                   {shippingCost === 0
-                      ? "Free"
-                      : `€${shippingCost.toFixed(2)}`}
+                      ? t("free")
+                      : money(shippingCost)}
                 </span>
                 </div>
                 <div className="border-t border-border pt-2">
                   <div className="flex justify-between text-base font-semibold">
-                    <span>Total</span>
-                    <span className="text-accent">
-                    &euro;{(cartTotal + shippingCost).toFixed(2)}
+                    <span>{t("total")}</span>
+                    <span className="text-gold-ink">
+                    {money(cartTotal + shippingCost)}
                   </span>
                   </div>
                 </div>
@@ -318,7 +322,7 @@ export default function CheckoutPage() {
                       isProcessing || addresses.length === 0 || !selectedAddressId
                   }
               >
-                {isProcessing ? "Processing..." : "Place Order"}
+                {isProcessing ? t("processing") : t("placeOrder")}
               </Button>
             </div>
           </div>

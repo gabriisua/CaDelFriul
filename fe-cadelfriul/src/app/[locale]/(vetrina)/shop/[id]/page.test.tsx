@@ -1,6 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render as rtlRender, screen, act, cleanup } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactElement } from "react";
+import en from "@/messages/en.json";
 import ProductDetailPage from "./page";
+
+/** Rende la pagina con le traduzioni vere (inglese), come in produzione. */
+function render(ui: ReactElement) {
+  return rtlRender(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Europe/Rome">
+      {ui}
+    </NextIntlClientProvider>
+  );
+}
 
 const { mockFetchProduct, mockAddToCart, mockPush } = vi.hoisted(() => ({
   mockFetchProduct: vi.fn(),
@@ -30,8 +42,9 @@ vi.mock("@/context/CartContext", () => ({
   }),
 }));
 
-vi.mock("next/navigation", () => ({
+vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
+  Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 
 describe("Product Detail Page", () => {
@@ -73,7 +86,7 @@ describe("Product Detail Page", () => {
     });
 
     expect(
-      await screen.findByText(/failed to load product/i)
+      await screen.findByText(/couldn.t load this product/i)
     ).toBeDefined();
     expect(
       screen.queryByRole("heading", { name: /test lavender oil/i })
@@ -95,7 +108,7 @@ describe("Product Detail Page", () => {
       render(<ProductDetailPage params={Promise.resolve({ id: "p1" })} />);
     });
 
-    const section = screen.getByLabelText(/photo gallery/i);
+    const section = screen.getByLabelText(/photos of/i);
     // Mobile carousel imgs use fill (no h-auto in className), so this
     // selector matches only natural-height (desktop gallery) images.
     const imgs =
@@ -110,7 +123,7 @@ describe("Product Detail Page", () => {
     expect(imgs[0]?.parentElement?.className).toContain("rounded-xl");
     expect(imgs[0]?.parentElement?.className).not.toContain("h-[500px]");
     expect(
-      screen.queryByRole("button", { name: /show all photos/i })
+      screen.queryByRole("button", { name: /all photos/i })
     ).toBeNull();
   });
 
@@ -129,7 +142,7 @@ describe("Product Detail Page", () => {
       render(<ProductDetailPage params={Promise.resolve({ id: "p1" })} />);
     });
 
-    const section = screen.getByLabelText(/photo gallery/i);
+    const section = screen.getByLabelText(/photos of/i);
     const grid = section.querySelector<HTMLElement>('[class*="grid-cols-2"]');
     expect(grid).not.toBeNull();
     expect(grid?.className).toContain("grid-cols-2");
@@ -143,7 +156,7 @@ describe("Product Detail Page", () => {
       expect(img.parentElement?.className).not.toContain("h-[500px]");
     });
     expect(
-      screen.queryByRole("button", { name: /show all photos/i })
+      screen.queryByRole("button", { name: /all photos/i })
     ).toBeNull();
   });
 
@@ -162,7 +175,7 @@ describe("Product Detail Page", () => {
       render(<ProductDetailPage params={Promise.resolve({ id: "p1" })} />);
     });
 
-    const section = screen.getByLabelText(/photo gallery/i);
+    const section = screen.getByLabelText(/photos of/i);
     const grid = section.querySelector<HTMLElement>('[class*="grid-cols-3"]');
     expect(grid).not.toBeNull();
     expect(grid?.className).toContain("grid-cols-3");
@@ -177,7 +190,7 @@ describe("Product Detail Page", () => {
       expect(img.className).toContain("h-auto");
     });
     expect(
-      screen.queryByRole("button", { name: /show all photos/i })
+      screen.queryByRole("button", { name: /all photos/i })
     ).toBeNull();
   });
 
@@ -199,7 +212,7 @@ describe("Product Detail Page", () => {
       render(<ProductDetailPage params={Promise.resolve({ id: "p1" })} />);
     });
 
-    const section = screen.getByLabelText(/photo gallery/i);
+    const section = screen.getByLabelText(/photos of/i);
     const grid = section.querySelector<HTMLElement>('[class*="grid-cols-4"]');
     expect(grid).not.toBeNull();
     expect(grid?.className).toContain("grid-cols-4");
@@ -207,7 +220,7 @@ describe("Product Detail Page", () => {
     expect(grid?.querySelectorAll("img")).toHaveLength(5);
     // Desktop + mobile each render the button once for 6+ images.
     expect(
-      screen.getAllByRole("button", { name: /show all photos/i }).length
+      screen.getAllByRole("button", { name: /all photos/i }).length
     ).toBeGreaterThan(0);
   });
 });

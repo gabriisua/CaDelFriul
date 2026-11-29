@@ -37,13 +37,21 @@ public class DemoDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
     // Immagini di esempio già presenti nel repository (uploads/), servite da /api/products/** e /api/rooms/**
-    private static final String IMG_LAVANDA = "/api/products/754e03cc-aa3d-4b93-95df-b5b830f346c5/46033cf2-db12-4387-aa20-551bcf2c7824_lavanda.jpeg";
-    private static final List<String> IMG_ROOM_A = List.of(
-            "/api/rooms/6d70cfac-580e-4630-8157-f1c2235aaeeb/a3f1f5e6-8a6d-4f18-8846-bd89483e8276_hallwroom.jpg",
-            "/api/rooms/6d70cfac-580e-4630-8157-f1c2235aaeeb/1906e360-ca0f-4248-9766-6e4df931ab64_hallwroom2.webp");
-    private static final List<String> IMG_ROOM_B = List.of(
-            "/api/rooms/37093996-1c54-40a4-a85e-15a256802d39/1a264bea-f8c5-427f-a1fb-b8cc6edeba2f_hallwroom.jpg",
-            "/api/rooms/37093996-1c54-40a4-a85e-15a256802d39/95718914-f815-4274-a14d-206aa543ec69_hallwroom2.webp");
+    // Foto segnaposto (Unsplash) finché non ci sono quelle vere della struttura: si sostituiscono dal backoffice
+    private static String unsplash(String id) {
+        return "https://images.unsplash.com/photo-" + id + "?auto=format&fit=crop&w=1600&q=75";
+    }
+    private static final String IMG_LAVANDA = unsplash("1499002238440-d264edd596ec");
+    private static final String IMG_OIL = unsplash("1608571423902-eed4a5ad8108");
+    private static final String IMG_HONEY = unsplash("1471943311424-646960669fbc");
+    private static final String IMG_CHEESE = unsplash("1486297678162-eb2a19b0a32d");
+    private static final String IMG_WINE = unsplash("1474722883778-792e7990302f");
+    private static final String IMG_RED = unsplash("1553361371-9b22f78e8b1d");
+    private static final String IMG_HERBS = unsplash("1596040033229-a9821ebd058d");
+    private static final List<String> IMG_ROOM_LAVANDA = List.of(unsplash("1505693416388-ac5ce068fe85"), unsplash("1499002238440-d264edd596ec"));
+    private static final List<String> IMG_ROOM_VIGNETO = List.of(unsplash("1522771739844-6a9f6d5f14af"), unsplash("1464638681273-0962e9b53566"));
+    private static final List<String> IMG_ROOM_SUITE = List.of(unsplash("1590490360182-c33d57733427"), unsplash("1611892440504-42a792e24d32"));
+    private static final List<String> IMG_ROOM_FAMILY = List.of(unsplash("1566665797739-1674de7a421a"), unsplash("1540518614846-7eded433c457"));
 
     @PersistenceContext
     private EntityManager em;
@@ -119,33 +127,33 @@ public class DemoDataSeeder implements ApplicationRunner {
 
         List<Product> list = new ArrayList<>();
         list.add(product("Friulano DOC Colli Orientali 2024", "Bianco secco, note di mandorla e fiori di campo.", "14.50", "22", 120, cat.get("Vini"),
-                Map.of("Formato", "0,75 L", "Annata", "2024", "Gradazione", "13% vol", "Vitigno", "Friulano"), null));
+                Map.of("Formato", "0,75 L", "Annata", "2024", "Gradazione", "13% vol", "Vitigno", "Friulano"), IMG_WINE));
         list.add(product("Ribolla Gialla 2024", "Fresca e minerale, ideale come aperitivo.", "12.90", "22", 80, cat.get("Vini"),
-                Map.of("Formato", "0,75 L", "Annata", "2024", "Gradazione", "12,5% vol", "Vitigno", "Ribolla Gialla"), null));
+                Map.of("Formato", "0,75 L", "Annata", "2024", "Gradazione", "12,5% vol", "Vitigno", "Ribolla Gialla"), IMG_WINE));
         list.add(product("Refosco dal Peduncolo Rosso 2022", "Rosso strutturato, affinato 12 mesi in botte.", "18.00", "22", 45, cat.get("Vini"),
-                Map.of("Formato", "0,75 L", "Annata", "2022", "Gradazione", "13,5% vol", "Vitigno", "Refosco"), null));
+                Map.of("Formato", "0,75 L", "Annata", "2022", "Gradazione", "13,5% vol", "Vitigno", "Refosco"), IMG_RED));
         list.add(product("Picolit DOCG 2021", "Vino dolce da meditazione, produzione limitata.", "39.00", "22", 4, cat.get("Vini"),
-                Map.of("Formato", "0,5 L", "Annata", "2021", "Gradazione", "14% vol"), null)); // scorta quasi esaurita
+                Map.of("Formato", "0,5 L", "Annata", "2021", "Gradazione", "14% vol"), IMG_WINE)); // scorta quasi esaurita
         list.add(product("Grappa di Friulano", "Distillata a bagnomaria in alambicco discontinuo.", "24.00", "22", 30, cat.get("Grappe e distillati"),
-                Map.of("Formato", "0,5 L", "Gradazione", "42% vol"), null));
+                Map.of("Formato", "0,5 L", "Gradazione", "42% vol"), IMG_RED));
         list.add(product("Grappa alla lavanda", "Infusione di fiori di lavanda dell'azienda.", "26.00", "22", 0, cat.get("Grappe e distillati"),
-                Map.of("Formato", "0,5 L", "Gradazione", "40% vol"), IMG_LAVANDA)); // esaurito
+                Map.of("Formato", "0,5 L", "Gradazione", "40% vol"), IMG_OIL)); // esaurito
         list.add(product("Miele millefiori", "Raccolto tra i colli di Tarcento.", "9.50", "10", 60, cat.get("Miele e confetture"),
-                Map.of("Formato", "500 g", "Origine", "Tarcento (UD)"), null));
+                Map.of("Formato", "500 g", "Origine", "Tarcento (UD)"), IMG_HONEY));
         list.add(product("Confettura extra di susine", "65% di frutta, senza pectina aggiunta.", "6.80", "10", 40, cat.get("Miele e confetture"),
-                Map.of("Formato", "340 g"), null));
+                Map.of("Formato", "340 g"), IMG_HONEY));
         list.add(product("Mazzo di lavanda essiccata", "Lavanda angustifolia raccolta a mano.", "7.00", "22", 150, cat.get("Lavanda"),
                 Map.of("Peso", "100 g", "Origine", "Ca' del Friul"), IMG_LAVANDA));
         list.add(product("Olio essenziale di lavanda", "Distillato in corrente di vapore.", "15.00", "22", 35, cat.get("Lavanda"),
-                Map.of("Formato", "10 ml"), IMG_LAVANDA));
+                Map.of("Formato", "10 ml"), IMG_OIL));
         list.add(product("Sacchetti profumati alla lavanda (3 pz)", "Per armadi e cassetti.", "8.50", "22", 90, cat.get("Lavanda"),
                 Map.of("Pezzi", "3"), IMG_LAVANDA));
         list.add(product("Montasio DOP stagionato", "Stagionatura minima 10 mesi.", "16.90", "4", 25, cat.get("Salumi e formaggi"),
-                Map.of("Peso", "circa 500 g", "Stagionatura", "10 mesi"), null));
+                Map.of("Peso", "circa 500 g", "Stagionatura", "10 mesi"), IMG_CHEESE));
         list.add(product("Prosciutto di San Daniele DOP affettato", "Busta in atmosfera protettiva.", "8.90", "10", 50, cat.get("Salumi e formaggi"),
-                Map.of("Peso", "100 g"), null));
+                Map.of("Peso", "100 g"), IMG_CHEESE));
         list.add(product("Box regalo Friuli", "Friulano, miele millefiori e sacchetti alla lavanda.", "45.00", "22", 15, cat.get("Confezioni regalo"),
-                Map.of("Contenuto", "3 prodotti"), IMG_LAVANDA));
+                Map.of("Contenuto", "3 prodotti"), IMG_HERBS));
         Product discontinued = product("Cesto natalizio 2025", "Edizione dello scorso anno, non più in vendita.", "59.00", "22", 3, cat.get("Confezioni regalo"),
                 Map.of("Contenuto", "6 prodotti"), null);
         discontinued.setAvailable(false);
@@ -250,13 +258,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     // ------------------------------------------------------------------ CAMERE E PRENOTAZIONI
     private List<Room> seedRooms() {
         List<Room> list = new ArrayList<>();
-        list.add(room("Camera Lavanda", "Matrimoniale con vista sui campi di lavanda.", "95.00", 2, IMG_ROOM_A,
+        list.add(room("Camera Lavanda", "Matrimoniale con vista sui campi di lavanda.", "95.00", 2, IMG_ROOM_LAVANDA,
                 List.of("Wi-Fi", "Aria condizionata", "Bagno privato", "Colazione inclusa")));
-        list.add(room("Camera Vigneto", "Doppia o matrimoniale affacciata sulle vigne.", "85.00", 2, IMG_ROOM_B,
+        list.add(room("Camera Vigneto", "Doppia o matrimoniale affacciata sulle vigne.", "85.00", 2, IMG_ROOM_VIGNETO,
                 List.of("Wi-Fi", "Bagno privato", "Colazione inclusa")));
-        list.add(room("Suite Collio", "Suite con salottino e vasca idromassaggio.", "160.00", 3, IMG_ROOM_A,
+        list.add(room("Suite Collio", "Suite con salottino e vasca idromassaggio.", "160.00", 3, IMG_ROOM_SUITE,
                 List.of("Wi-Fi", "Aria condizionata", "Vasca idromassaggio", "Minibar", "Colazione inclusa")));
-        list.add(room("Family Room", "Due ambienti, ideale per famiglie fino a 4 persone.", "130.00", 4, IMG_ROOM_B,
+        list.add(room("Family Room", "Due ambienti, ideale per famiglie fino a 4 persone.", "130.00", 4, IMG_ROOM_FAMILY,
                 List.of("Wi-Fi", "Culla su richiesta", "Bagno privato", "Colazione inclusa")));
         Room archived = room("Dependance (chiusa per lavori)", "Non prenotabile.", "70.00", 2, List.of(), List.of("Bagno privato"));
         archived.setArchived(true);

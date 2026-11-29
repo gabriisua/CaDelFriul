@@ -1,116 +1,53 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { getImageUrl } from "@/lib/api";
+import { useFormatter, useTranslations } from "next-intl";
+import { ImageOff, ShoppingBag } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
+import { getImageUrl, type Product } from "@/lib/api";
 
 interface ProductCardProps {
-  name: string;
-  price: string;
-  description: string;
-  imageUrls?: string[]; // ✅ Modificato da imageIds a imageUrls
-  href?: string;
+  product: Product;
+  /** Etichetta e stato del pulsante calcolati dalla pagina (login, disponibilità, carrello) */
+  actionLabel: string;
+  actionDisabled: boolean;
+  onAction: () => void;
 }
 
-export default function ProductCard({
-                                      name,
-                                      price,
-                                      description,
-                                      imageUrls = [], // ✅ Modificato qui
-                                      href,
-                                    }: ProductCardProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [imgSrc, setImgSrc] = useState(
-      imageUrls.length > 0 ? getImageUrl(imageUrls[0]) : ""
-  );
-
-  const navigate = (dir: "prev" | "next") => {
-    if (imageUrls.length < 2) return;
-    const next =
-        dir === "next"
-            ? (currentIndex + 1) % imageUrls.length
-            : (currentIndex - 1 + imageUrls.length) % imageUrls.length;
-    setCurrentIndex(next);
-    setImgSrc(getImageUrl(imageUrls[next]));
-  };
+export default function ProductCard({ product, actionLabel, actionDisabled, onAction }: ProductCardProps) {
+  const t = useTranslations("Shop");
+  const format = useFormatter();
+  const img = product.imageUrls[0] ? getImageUrl(product.imageUrls[0]) : null;
+  const lowStock = product.stockQuantity > 0 && product.stockQuantity <= 5;
 
   return (
-      <Card className="group overflow-hidden border-t-2 border-accent pt-0 transition-shadow hover:shadow-md">
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-          {imageUrls.length > 0 ? (
-              <>
-                <Image
-                    src={imgSrc}
-                    alt={name}
-                    fill
-                    unoptimized
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    onError={() => setImgSrc("/placeholder-room.jpg")}
-                />
-                {imageUrls.length > 1 && (
-                    <>
-                      <button
-                          type="button"
-                          onClick={() => navigate("prev")}
-                          className="absolute left-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
-                      >
-                        <ChevronLeft className="size-5" />
-                      </button>
-                      <button
-                          type="button"
-                          onClick={() => navigate("next")}
-                          className="absolute right-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
-                      >
-                        <ChevronRight className="size-5" />
-                      </button>
-                      <div className="absolute bottom-2 left-0 right-0 z-10 flex justify-center gap-1.5">
-                        {imageUrls.map((_, idx) => (
-                            <span
-                                key={idx}
-                                className={`size-2 rounded-full ${
-                                    idx === currentIndex
-                                        ? "bg-accent"
-                                        : "bg-muted-foreground/30"
-                                }`}
-                            />
-                        ))}
-                      </div>
-                    </>
-                )}
-              </>
+    <article className="group flex flex-col">
+      <Link href={`/shop/${product.id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+          {img ? (
+            <Image src={img} alt="" fill className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" />
           ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gray-200 text-sm text-gray-500">
-                No image
-              </div>
+            <div className="flex h-full items-center justify-center"><ImageOff className="size-7 text-muted-foreground/40" aria-hidden /></div>
+          )}
+          {product.stockQuantity === 0 && (
+            <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium">{t("soldOut")}</span>
           )}
         </div>
-        <CardHeader>
-          <CardTitle className="font-heading text-xl font-semibold">
-            {href ? (
-              <Link href={href} className="transition-colors hover:text-accent">
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
-          </CardTitle>
-          <CardDescription className="line-clamp-2 text-sm">
-            {description}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-2xl font-semibold text-accent">{price}</p>
-        </CardContent>
-      </Card>
+        {product.categoryName && <p className="mt-3 text-xs text-muted-foreground">{product.categoryName}</p>}
+        <h2 className="mt-1 font-medium leading-snug underline-offset-4 group-hover:underline">{product.name}</h2>
+        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>
+      </Link>
+      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+        <div>
+          <p className="num font-semibold">{format.number(product.price, { style: "currency", currency: "EUR" })}</p>
+          {lowStock && <p className="text-xs text-gold-ink">{t("lowStock", { count: product.stockQuantity })}</p>}
+        </div>
+        <Button variant="outline" size="sm" onClick={onAction} disabled={actionDisabled} aria-label={`${actionLabel}: ${product.name}`}>
+          <ShoppingBag className="size-3.5" aria-hidden /> {actionLabel}
+        </Button>
+      </div>
+    </article>
   );
 }

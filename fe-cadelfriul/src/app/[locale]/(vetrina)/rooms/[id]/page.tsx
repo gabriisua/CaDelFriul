@@ -2,7 +2,9 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { de, enGB, it } from "react-day-picker/locale";
+import { useRouter } from "@/i18n/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -99,6 +101,10 @@ export default function RoomDetailPage({
   const [submitting, setSubmitting] = useState(false);
   const { isAuthenticated, loading: authLoading } = useAuth();
   const router = useRouter();
+  const t = useTranslations("Room");
+  const format = useFormatter();
+  const dayPickerLocale = { it, de, en: enGB }[useLocale() as "it" | "de" | "en"] ?? enGB;
+  const money = (n: number) => format.number(n, { style: "currency", currency: "EUR" });
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +119,7 @@ export default function RoomDetailPage({
       .catch(() => {
         if (!cancelled) {
           setRoom(null);
-          setError("Failed to load room. Please try again later.");
+          setError("load");
         }
       })
       .finally(() => {
@@ -160,7 +166,7 @@ export default function RoomDetailPage({
     }
     const blocked = findBlockedDate(range.from, range.to, bookedKeySet, todayKey);
     if (blocked) {
-      toast.error("Selected dates overlap with an existing booking.");
+      toast.error(t("overlap"));
       setSelected({ from: range.from });
       return;
     }
@@ -178,10 +184,10 @@ export default function RoomDetailPage({
       });
 
       if (response.stripeCheckoutUrl) {
-        toast.success("Redirecting to secure checkout...");
+        toast.success(t("redirecting"));
         window.location.href = response.stripeCheckoutUrl;
       } else {
-        toast.success("Reservation confirmed!");
+        toast.success(t("confirmed"));
         router.push("/dashboard/reservations");
       }
     } catch (err) {
@@ -193,7 +199,7 @@ export default function RoomDetailPage({
                 ? String((body as { message: string }).message)
                 : null;
       }
-      toast.error(message || "Failed to create reservation. Please try again.");
+      toast.error(message || t("failed"));
       setSubmitting(false); // Only set false if there's an error, otherwise we want it to stay disabled during redirect.
     }
   };
@@ -223,7 +229,7 @@ export default function RoomDetailPage({
         </>
       ) : error && !room ? (
         <div className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
+          {t("loadError")}
         </div>
       ) : room ? (
         <>
@@ -247,13 +253,13 @@ export default function RoomDetailPage({
                 >
                   <GalleryImage
                     src={img}
-                    alt={i === 0 ? room.name : `${room.name} photo ${i + 1}`}
+                    alt={i === 0 ? room.name : t("photoAlt", { room: room.name, n: i + 1 })}
                     preload={i === 0}
                     className="transition duration-500 hover:scale-105 group-hover:brightness-110"
                   />
                   {i === displayedImages.length - 1 && extraCount > 0 && (
                     <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
-                      +{extraCount} more
+                      {t("morePhotos", { count: extraCount })}
                     </span>
                   )}
                 </div>
@@ -267,16 +273,16 @@ export default function RoomDetailPage({
               <h1 className="font-heading text-3xl font-semibold md:text-4xl">
                 {room.name}
               </h1>
-              <p className="mt-3 text-2xl font-semibold text-accent">
-                €{room.pricePerNight.toFixed(2)}{" "}
+              <p className="num mt-3 text-2xl font-semibold text-gold-ink">
+                {money(room.pricePerNight)}{" "}
                 <span className="text-sm font-normal text-muted-foreground">
-                  / night
+                  {t("perNight")}
                 </span>
               </p>
-              {room.maxCapacity !== undefined && room.maxCapacity > 0 && (
+              {(room.capacity ?? room.maxCapacity ?? 0) > 0 && (
                 <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="size-4 text-accent" aria-hidden />
-                  Up to {room.maxCapacity} guests
+                  <Users className="size-4 text-gold-ink" aria-hidden />
+                  {t("guests", { count: room.capacity ?? room.maxCapacity ?? 0 })}
                 </p>
               )}
               <p className="mt-5 leading-relaxed text-muted-foreground">
@@ -285,7 +291,7 @@ export default function RoomDetailPage({
 
               <Separator className="my-8" />
 
-              <h2 className="font-heading text-lg font-semibold">Amenities</h2>
+              <h2 className="font-heading text-lg font-semibold">{t("amenities")}</h2>
               <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {room.amenities.map((amenity) => {
                   const Icon = amenityIcon(amenity);
@@ -294,7 +300,7 @@ export default function RoomDetailPage({
                       key={amenity}
                       className="flex items-center gap-2.5 text-sm text-muted-foreground"
                     >
-                      <Icon className="size-4 text-accent" aria-hidden />
+                      <Icon className="size-4 text-gold-ink" aria-hidden />
                       {amenity}
                     </li>
                   );
@@ -310,7 +316,7 @@ export default function RoomDetailPage({
                     className="mr-2 inline-block size-4 text-accent"
                     aria-hidden
                   />
-                  Book your stay
+                  {t("bookTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -320,27 +326,27 @@ export default function RoomDetailPage({
                   selected={selected}
                   onSelect={handleSelect}
                   disabled={disabledDates}
+                  locale={dayPickerLocale}
                   className="mx-auto"
                 />
                 {nights > 0 && selected?.from && selected?.to && (
                   <div className="space-y-1.5 rounded-md bg-muted p-3 text-sm">
                     <div className="flex justify-between">
                       <span>
-                        €{room.pricePerNight.toFixed(2)} × {nights} night
-                        {nights !== 1 ? "s" : ""}
+                        {money(room.pricePerNight)} × {t("nights", { count: nights })}
                       </span>
-                      <span>€{total.toFixed(2)}</span>
+                      <span className="num">{money(total)}</span>
                     </div>
                     <Separator className="my-2" />
                     <div className="flex justify-between font-semibold">
-                      <span>Total</span>
-                      <span>€{total.toFixed(2)}</span>
+                      <span>{t("total")}</span>
+                      <span className="num">{money(total)}</span>
                     </div>
                   </div>
                 )}
                 {authLoading ? (
                   <Button disabled className="w-full" size="lg">
-                    Loading...
+                    {t("loading")}
                   </Button>
                 ) : !isAuthenticated ? (
                   <Button
@@ -349,7 +355,7 @@ export default function RoomDetailPage({
                     className="w-full"
                     onClick={() => router.push(`/login?redirect=/rooms/${id}`)}
                   >
-                    Log in to Reserve
+                    {t("loginToReserve")}
                   </Button>
                 ) : (
                   <Button
@@ -359,7 +365,7 @@ export default function RoomDetailPage({
                     disabled={!selected?.from || !selected?.to || submitting}
                     onClick={handleReserve}
                   >
-                    {submitting ? "Reserving..." : "Reserve Now"}
+                    {submitting ? t("reserving") : t("reserve")}
                   </Button>
                 )}
               </CardContent>

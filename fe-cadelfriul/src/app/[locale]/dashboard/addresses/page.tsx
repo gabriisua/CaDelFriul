@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ const emptyFormData: AddressRequest = {
 };
 
 export default function AddressesPage() {
+  const t = useTranslations("Account");
   const { user, loading: authLoading } = useAuth();
   const customerId = user?.id; // Prendiamo l'ID direttamente dal context!
 
@@ -61,7 +64,7 @@ export default function AddressesPage() {
     setError(null);
     fetchAddresses(custId)
         .then(setAddresses)
-        .catch(() => setError("Could not load addresses."))
+        .catch(() => setError(t("addressesLoadError")))
         .finally(() => setLoading(false));
   };
 
@@ -110,16 +113,16 @@ export default function AddressesPage() {
     try {
       if (editingAddress) {
         await updateAddress(customerId, editingAddress.id, formData);
-        toast("Address updated successfully!");
+        toast(t("addressUpdated"));
       } else {
         await addAddress(customerId, formData);
-        toast("New address added successfully!");
+        toast(t("addressAdded"));
       }
       setDialogOpen(false);
       setEditingAddress(null);
       loadAddresses(customerId);
     } catch {
-      toast.error("Could not save address. Please try again.");
+      toast.error(t("addressSaveError"));
     } finally {
       setSaving(false);
     }
@@ -133,10 +136,10 @@ export default function AddressesPage() {
 
     try {
       await deleteAddressApi(customerId, addr.id);
-      toast("Address deleted successfully.");
+      toast(t("addressDeleted"));
       loadAddresses(customerId);
     } catch {
-      toast.error("Could not delete address. It might be your only address.");
+      toast.error(t("addressDeleteError"));
     }
   };
 
@@ -144,10 +147,10 @@ export default function AddressesPage() {
     if (!customerId) return;
     try {
       await setDefaultShipping(customerId, addr.id);
-      toast("Default shipping address updated.");
+      toast(t("defaultUpdated"));
       loadAddresses(customerId);
     } catch {
-      toast.error("Could not update default address.");
+      toast.error(t("defaultError"));
     }
   };
 
@@ -158,9 +161,9 @@ export default function AddressesPage() {
       <div>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-semibold">Addresses</h1>
+            <h1 className="font-heading text-2xl font-semibold">{t("addressesTitle")}</h1>
             <p className="mt-2 text-muted-foreground">
-              Manage your saved addresses for orders and billing.
+              {t("addressesIntro")}
             </p>
           </div>
           <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
@@ -169,20 +172,20 @@ export default function AddressesPage() {
                 render={
                   <Button>
                     <Plus className="mr-2 size-4" />
-                    Add New Address
+                    {t("addAddress")}
                   </Button>
                 }
             />
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
-                  {editingAddress ? "Edit Address" : "Add New Address"}
+                  {editingAddress ? t("editAddress") : t("addAddress")}
                 </DialogTitle>
               </DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="street">Street</Label>
+                    <Label htmlFor="street">{t("street")}</Label>
                     <Input
                         id="street"
                         placeholder="Via Roma"
@@ -193,7 +196,7 @@ export default function AddressesPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="houseNumber">House Number</Label>
+                    <Label htmlFor="houseNumber">{t("houseNumber")}</Label>
                     <Input
                         id="houseNumber"
                         placeholder="123"
@@ -206,7 +209,7 @@ export default function AddressesPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="city">City</Label>
+                    <Label htmlFor="city">{t("city")}</Label>
                     <Input
                         id="city"
                         placeholder="Udine"
@@ -217,7 +220,7 @@ export default function AddressesPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="zipCode">Zip Code</Label>
+                    <Label htmlFor="zipCode">{t("zip")}</Label>
                     <Input
                         id="zipCode"
                         placeholder="33100"
@@ -230,7 +233,7 @@ export default function AddressesPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="province">Province</Label>
+                    <Label htmlFor="province">{t("province")}</Label>
                     <Input
                         id="province"
                         placeholder="UD"
@@ -241,7 +244,7 @@ export default function AddressesPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="country">Country</Label>
+                    <Label htmlFor="country">{t("country")}</Label>
                     <Input
                         id="country"
                         value={formData.country}
@@ -253,11 +256,11 @@ export default function AddressesPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="additionalInfo">
-                    Additional Info (optional)
+                    {t("additionalInfo")}
                   </Label>
                   <textarea
                       id="additionalInfo"
-                      placeholder="Apartment, floor, doorbell, etc."
+                      placeholder={t("additionalPlaceholder")}
                       value={formData.additionalInfo ?? ""}
                       onChange={(e) =>
                           handleFormChange("additionalInfo", e.target.value)
@@ -271,14 +274,14 @@ export default function AddressesPage() {
               </div>
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                  Cancel
+                  {t("cancel")}
                 </Button>
                 <Button onClick={handleSave} disabled={saving}>
                   {saving
-                      ? "Saving..."
+                      ? t("saving")
                       : editingAddress
-                          ? "Update"
-                          : "Create"}
+                          ? t("update")
+                          : t("create")}
                 </Button>
               </div>
             </DialogContent>
@@ -308,9 +311,9 @@ export default function AddressesPage() {
             </div>
         ) : addresses.length === 0 ? (
             <div className="mt-16 text-center text-muted-foreground">
-              <p className="text-sm">No addresses saved yet.</p>
+              <p className="text-sm">{t("noAddresses")}</p>
               <p className="mt-1 text-xs">
-                Click &ldquo;Add New Address&rdquo; to get started.
+                {t("noAddressesHint")}
               </p>
             </div>
         ) : (
@@ -325,13 +328,13 @@ export default function AddressesPage() {
                         {addr.isDefaultShipping && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">
                       <Star className="size-3 fill-current" />
-                      Default Shipping
+                      {t("defaultShipping")}
                     </span>
                         )}
                         {addr.isDefaultBilling && !addr.isDefaultShipping && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">
                       <Star className="size-3 fill-current" />
-                      Default Billing
+                      {t("defaultBilling")}
                     </span>
                         )}
                       </div>
@@ -341,7 +344,7 @@ export default function AddressesPage() {
                             size="icon"
                             className="size-8"
                             onClick={() => openEditDialog(addr)}
-                            aria-label={`Edit address at ${addr.street} ${addr.houseNumber}`}
+                            aria-label={t("editAria", { address: `${addr.street} ${addr.houseNumber}` })}
                         >
                           <Pencil className="size-4" />
                         </Button>
@@ -350,7 +353,7 @@ export default function AddressesPage() {
                             size="icon"
                             className="size-8 text-destructive hover:text-destructive"
                             onClick={() => handleDelete(addr)}
-                            aria-label={`Delete address at ${addr.street} ${addr.houseNumber}`}
+                            aria-label={t("deleteAria", { address: `${addr.street} ${addr.houseNumber}` })}
                         >
                           <Trash2 className="size-4" />
                         </Button>
@@ -378,7 +381,7 @@ export default function AddressesPage() {
                               className="mt-2 h-auto p-0 text-xs"
                               onClick={() => handleSetDefault(addr)}
                           >
-                            Set as default shipping
+                            {t("setDefaultShipping")}
                           </Button>
                       )}
                     </CardContent>

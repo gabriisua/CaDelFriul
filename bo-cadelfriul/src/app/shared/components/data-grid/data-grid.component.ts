@@ -112,6 +112,7 @@ export class DataGridComponent {
     if (!value) return '';
     const imgPath = Array.isArray(value) ? value[0] : value;
     if (!imgPath) return '';
+    if (/^https?:\/\//.test(imgPath)) return imgPath; // foto esterne (es. segnaposto)
     if (imgPath.startsWith('/api/')) return this.environment.apiUrl + imgPath;
     return this.environment.apiUrl + '/api/products/images/' + imgPath;
   }

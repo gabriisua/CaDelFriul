@@ -1,141 +1,88 @@
 "use client";
 
-import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useEffect, useState } from "react";
-import {
-  fetchProfile,
-  fetchCustomerDashboard,
-  type CustomerDashboardResponse,
-} from "@/lib/api";
+import { useFormatter, useTranslations } from "next-intl";
+import { ArrowRight, Bike, CalendarDays, MapPin, Package, User } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-
-type DashboardCard = {
-  title: string;
-  href: string;
-  label: string;
-  value?: string;
-};
-
-const cards: DashboardCard[] = [
-  {
-    title: "Upcoming Reservation",
-    href: "/dashboard/reservations",
-    label: "View reservations",
-  },
-  {
-    title: "Active Orders",
-    href: "/dashboard/orders",
-    label: "View orders",
-  },
-  {
-    title: "Saved Addresses",
-    href: "/dashboard/addresses",
-    label: "Manage addresses",
-  },
-  {
-    title: "Profile",
-    value: "Complete your profile",
-    href: "/dashboard/profile",
-    label: "Edit profile",
-  },
-];
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { fetchCustomerDashboard, fetchProfile, type CustomerDashboardResponse } from "@/lib/api";
 
 export default function DashboardPage() {
-  const [userName, setUserName] = useState<string | null>(null);
-  const [dashboard, setDashboard] = useState<CustomerDashboardResponse | null>(
-    null
-  );
+  const t = useTranslations("Account");
+  const format = useFormatter();
+  const [firstName, setFirstName] = useState<string | null>(null);
+  const [data, setData] = useState<CustomerDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchProfile()
-      .then((user) => setUserName(user.firstName))
-      .catch(() => {
-        /* not authenticated — Guest fallback stays */
-      });
+    fetchProfile().then((u) => setFirstName(u.firstName)).catch(() => {});
+    fetchCustomerDashboard()
+      .then(setData)
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        setLoading(true);
-        const data = await fetchCustomerDashboard();
-        if (!cancelled) setDashboard(data);
-      } catch {
-        if (!cancelled) setDashboard(null); // graceful fallback: cards show placeholder text
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const stay = data?.upcomingReservation ?? null;
+  const date = (iso: string) => format.dateTime(new Date(`${iso}T12:00:00`), { weekday: "short", day: "numeric", month: "long" });
+  const nights = stay ? Math.round((Date.parse(stay.checkOutDate) - Date.parse(stay.checkInDate)) / 86_400_000) : 0;
 
-  const cardDescription = (card: DashboardCard): string => {
-    switch (card.title) {
-      case "Upcoming Reservation":
-        return dashboard?.upcomingReservation
-          ? `${dashboard.upcomingReservation.room.name} · ${dashboard.upcomingReservation.checkInDate}`
-          : "No upcoming reservations";
-      case "Active Orders":
-        return dashboard && dashboard.activeOrdersCount > 0
-          ? `${dashboard.activeOrdersCount} active order${
-              dashboard.activeOrdersCount > 1 ? "s" : ""
-            }`
-          : "No active orders";
-      case "Saved Addresses":
-        return dashboard
-          ? `${dashboard.savedAddressesCount} addresses saved`
-          : "0 addresses saved";
-      default:
-        return card.value ?? "";
-    }
-  };
+  const links = [
+    { href: "/dashboard/orders", icon: Package, title: t("ordersTitle"),
+      text: data ? t("activeOrders", { count: data.activeOrdersCount }) : t("ordersText") },
+    { href: "/dashboard/addresses", icon: MapPin, title: t("addressesTitle"),
+      text: data ? t("savedAddresses", { count: data.savedAddressesCount }) : t("addressesText") },
+    { href: "/dashboard/profile", icon: User, title: t("profileTitle"), text: t("profileText") },
+  ];
 
   return (
-    <div>
-      <h1 className="font-heading text-2xl font-semibold md:text-3xl">
-        Welcome, {userName || "Guest"}
+    <div className="max-w-4xl">
+      <h1 className="font-heading text-3xl font-semibold md:text-4xl">
+        {firstName ? t("welcomeName", { name: firstName }) : t("welcome")}
       </h1>
-      <p className="mt-2 text-muted-foreground">
-        Manage your reservations, orders, and account settings.
-      </p>
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {cards.map((card) => (
-          <Card key={card.title}>
-            <CardHeader>
-              <CardTitle className="font-heading text-lg">
-                {card.title}
-              </CardTitle>
-              {card.title === "Profile" ? (
-                <CardDescription>{card.value}</CardDescription>
-              ) : loading ? (
-                <Skeleton className="h-4 w-32" />
-              ) : (
-                <CardDescription>{cardDescription(card)}</CardDescription>
-              )}
-            </CardHeader>
-            <CardContent>
-              <Link
-                href={card.href}
-                className="text-sm font-medium text-accent hover:underline"
-              >
-                {card.label} &rarr;
+
+      <section className="mt-8 rounded-2xl border border-border bg-card p-6 md:p-8" aria-labelledby="stay-title">
+        <h2 id="stay-title" className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <CalendarDays className="size-4" aria-hidden /> {t("nextStay")}
+        </h2>
+        {loading ? (
+          <Skeleton className="mt-4 h-16 w-2/3" />
+        ) : stay ? (
+          <>
+            <p className="mt-3 font-heading text-2xl font-semibold">{stay.room.name}</p>
+            <p className="mt-1 text-muted-foreground first-letter:uppercase">
+              {date(stay.checkInDate)} – {date(stay.checkOutDate)} · {t("nights", { count: nights })}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/experiences/e-bikes" className={cn(buttonVariants({ size: "lg" }))}>
+                <Bike className="size-4" aria-hidden /> {t("addBikes")}
               </Link>
-            </CardContent>
-          </Card>
+              <Link href="/dashboard/reservations" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+                {t("allReservations")}
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-lg">{t("noStay")}</p>
+            <Link href="/rooms" className={cn(buttonVariants({ size: "lg" }), "mt-5")}>{t("bookStay")}</Link>
+          </>
+        )}
+      </section>
+
+      <ul className="mt-6 grid gap-4 md:grid-cols-3">
+        {links.map(({ href, icon: Icon, title, text }) => (
+          <li key={href}>
+            <Link href={href} className="group flex h-full flex-col rounded-2xl border border-border p-5 transition-colors hover:border-foreground/30">
+              <Icon className="size-5 text-gold-ink" aria-hidden />
+              <span className="mt-3 font-medium">{title}</span>
+              <span className="mt-1 text-sm text-muted-foreground">{loading && href !== "/dashboard/profile" ? "…" : text}</span>
+              <ArrowRight className="mt-4 size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

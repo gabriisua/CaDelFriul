@@ -1,61 +1,49 @@
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 export default function Footer() {
+  const t = useTranslations("Footer");
+  const nav = useTranslations("Nav");
+  const links = [
+    { href: "/rooms", key: "rooms" },
+    { href: "/experiences", key: "experiences" },
+    { href: "/experiences/e-bikes", key: "bikes" },
+    { href: "/shop", key: "shop" },
+    { href: "/about", key: "about" },
+    { href: "/contact", key: "contact" },
+  ] as const;
+
   return (
     <footer className="bg-secondary text-secondary-foreground">
-      <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
-        <div className="grid gap-8 md:grid-cols-4">
-          {/* About */}
+      <div className="mx-auto max-w-7xl px-4 py-14 md:px-8">
+        <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr]">
           <div>
-            <h3 className="font-heading text-lg font-semibold">Ca' Del Friul</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              A premium Italian resort nestled in the heart of Friuli. Where tradition
-              meets timeless elegance.
-            </p>
+            <p className="font-heading text-2xl font-semibold">Ca&apos; del Friul</p>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">{t("tagline")}</p>
           </div>
-
-          {/* Quick Links */}
-          <div>
-            <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground/60">
-              Quick Links
-            </h4>
+          <nav aria-label={t("explore")}>
+            <h2 className="mb-3 text-sm font-semibold">{t("explore")}</h2>
             <ul className="space-y-2 text-sm">
-              <li><Link href="/rooms" className="transition-colors hover:text-accent">Rooms & Suites</Link></li>
-              <li><Link href="/experiences" className="transition-colors hover:text-accent">Experiences</Link></li>
-              <li><Link href="/shop" className="transition-colors hover:text-accent">Shop</Link></li>
-              <li><Link href="/about" className="transition-colors hover:text-accent">About Us</Link></li>
-              <li><Link href="/contact" className="transition-colors hover:text-accent">Contact</Link></li>
+              {links.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="text-foreground/80 underline-offset-4 hover:text-foreground hover:underline">
+                    {l.key === "bikes" ? t("bikes") : nav(l.key)}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
-
-          {/* Contact */}
+          </nav>
           <div>
-            <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground/60">
-              Contact
-            </h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>Via del Resort, 1</li>
-              <li>33010 Friuli, Italy</li>
-              <li>+39 0432 123 456</li>
-              <li>info@cadelfriul.it</li>
-            </ul>
-          </div>
-
-          {/* Social */}
-          <div>
-            <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground/60">
-              Follow Us
-            </h4>
-            <ul className="space-y-2 text-sm">
-              <li><span className="transition-colors hover:text-accent cursor-default">Instagram</span></li>
-              <li><span className="transition-colors hover:text-accent cursor-default">Facebook</span></li>
-              <li><span className="transition-colors hover:text-accent cursor-default">TripAdvisor</span></li>
-            </ul>
+            <h2 className="mb-3 text-sm font-semibold">{t("contact")}</h2>
+            <address className="space-y-2 text-sm not-italic text-muted-foreground">
+              <p>Via del Resort, 1<br />33010 Friuli, {t("country")}</p>
+              <p className="num">+39 0432 123 456</p>
+              <p>info@cadelfriul.it</p>
+            </address>
           </div>
         </div>
-
-        <div className="mt-10 border-t border-border pt-6 text-center text-sm text-muted-foreground">
-          &copy; 2026 Ca' Del Friul. All rights reserved.
+        <div className="mt-12 border-t border-foreground/10 pt-6 text-sm text-muted-foreground">
+          © {new Date().getFullYear()} Ca&apos; del Friul. {t("rights")}
         </div>
       </div>
     </footer>

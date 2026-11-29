@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
         port: '8080',
         pathname: '/api/**',
       },
+      // Foto segnaposto finché non ci sono quelle della struttura
+      { protocol: 'https', hostname: 'images.unsplash.com' },
     ],
   },
   reactCompiler: true,

@@ -1,158 +1,85 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { fetchMyRoomReservations, type RoomReservationResponse } from "@/lib/api";
+import { useFormatter, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { fetchMyRoomReservations, type RoomReservationResponse } from "@/lib/api";
+import StatusPill from "../_components/StatusPill";
 
-function statusBadgeClass(status: RoomReservationResponse["status"]): string {
-  switch (status) {
-    case "CONFIRMED":
-      return "bg-green-100 text-green-800";
-    case "PENDING":
-      return "bg-yellow-100 text-yellow-800";
-    case "CANCELLED":
-      return "bg-red-100 text-red-700";
-  }
-}
+const TONES = { CONFIRMED: "success", PENDING: "gold", CANCELLED: "danger" } as const;
 
 export default function ReservationsPage() {
-  const [reservations, setReservations] = useState<RoomReservationResponse[]>(
-    []
-  );
+  const t = useTranslations("Account");
+  const format = useFormatter();
+  const [list, setList] = useState<RoomReservationResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await fetchMyRoomReservations();
-        if (!cancelled) {
-          // Filtra via le prenotazioni CANCELLED prima di salvarle nello stato
-          const filteredData = data.filter((res) => res.status !== "CANCELLED");
-          setReservations(filteredData);
-        }
-      } catch {
-        if (!cancelled) {
-          setError("Unable to load reservations. Please try again later.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
+    fetchMyRoomReservations()
+      .then((r) => setList(r.filter((x) => x.status !== "CANCELLED").sort((a, b) => b.checkInDate.localeCompare(a.checkInDate))))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
+  const date = (iso: string) => format.dateTime(new Date(`${iso}T12:00:00`), { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  const upcoming = list.filter((r) => r.checkOutDate >= today).reverse();
+  const past = list.filter((r) => r.checkOutDate < today);
+
+  const Row = ({ r }: { r: RoomReservationResponse }) => {
+    const nights = Math.round((Date.parse(r.checkOutDate) - Date.parse(r.checkInDate)) / 86_400_000);
+    return (
+      <li className="rounded-2xl border border-border p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-heading text-xl font-semibold">{r.room.name}</p>
+            <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
+              {date(r.checkInDate)} – {date(r.checkOutDate)} · {t("nights", { count: nights })}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <StatusPill tone={TONES[r.status]}>{t(`stayStatus.${r.status}`)}</StatusPill>
+            <span className="num font-semibold">{format.number(r.totalPrice, { style: "currency", currency: "EUR" })}</span>
+          </div>
+        </div>
+        {r.status === "CONFIRMED" && r.checkOutDate >= today && (
+          <Link href="/experiences/e-bikes" className="mt-4 inline-block text-sm font-medium text-gold-ink underline-offset-4 hover:underline">{t("addBikes")}</Link>
+        )}
+      </li>
+    );
+  };
+
   return (
-    <div>
-      <h1 className="font-heading text-2xl font-semibold">Reservations</h1>
-      <p className="mt-2 text-muted-foreground">
-        View and manage your upcoming and past reservations.
-      </p>
+    <div className="max-w-4xl">
+      <h1 className="font-heading text-3xl font-semibold">{t("reservationsTitle")}</h1>
+      <p className="mt-2 text-muted-foreground">{t("reservationsIntro")}</p>
 
-      {loading && (
-        <div className="mt-8 space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="w-full">
-                    <Skeleton className="h-5 w-40" />
-                    <Skeleton className="mt-2 h-3 w-24" />
-                  </div>
-                  <Skeleton className="h-5 w-16 rounded-full" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4">
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="h-4 w-20" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+      {loading ? (
+        <div className="mt-8 space-y-3">{[1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+      ) : error ? (
+        <p className="mt-8 rounded-lg bg-destructive/10 px-4 py-3 text-destructive" role="alert">{t("loadError")}</p>
+      ) : list.length === 0 ? (
+        <div className="mt-8 rounded-2xl border border-dashed border-border p-10 text-center">
+          <p>{t("noReservations")}</p>
+          <Link href="/rooms" className="mt-3 inline-block font-medium text-gold-ink underline-offset-4 hover:underline">{t("bookStay")}</Link>
         </div>
-      )}
-
-      {!loading && error && (
-        <div className="mt-8 text-center">
-          <p className="text-muted-foreground">{error}</p>
-        </div>
-      )}
-
-      {!loading && !error && reservations.length === 0 && (
-        <div className="mt-8 text-center">
-          <p className="text-muted-foreground">No reservations yet.</p>
-          <Link
-            href="/rooms"
-            className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-          >
-            Explore our rooms
-          </Link>
-        </div>
-      )}
-
-      {!loading && !error && reservations.length > 0 && (
-        <div className="mt-8 space-y-4">
-          {reservations.map((res) => (
-            <Card key={res.id}>
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <CardTitle className="font-heading text-lg">
-                      {res.room.name}
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                      {`RES-${res.id.substring(0, 8).toUpperCase()}`}
-                    </p>
-                  </div>
-                  <span
-                    className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(
-                      res.status
-                    )}`}
-                  >
-                    {res.status}
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">Check-in</p>
-                    <p className="font-medium">{res.checkInDate}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Check-out</p>
-                    <p className="font-medium">{res.checkOutDate}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Total</p>
-                    <p className="font-medium text-accent">
-                      €{res.totalPrice.toFixed(2)}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+      ) : (
+        <>
+          {upcoming.length > 0 && (
+            <section className="mt-8" aria-labelledby="up-title">
+              <h2 id="up-title" className="text-sm font-medium text-muted-foreground">{t("upcoming")}</h2>
+              <ul className="mt-3 space-y-3">{upcoming.map((r) => <Row key={r.id} r={r} />)}</ul>
+            </section>
+          )}
+          {past.length > 0 && (
+            <section className="mt-10" aria-labelledby="past-title">
+              <h2 id="past-title" className="text-sm font-medium text-muted-foreground">{t("past")}</h2>
+              <ul className="mt-3 space-y-3 opacity-80">{past.map((r) => <Row key={r.id} r={r} />)}</ul>
+            </section>
+          )}
+        </>
       )}
     </div>
   );

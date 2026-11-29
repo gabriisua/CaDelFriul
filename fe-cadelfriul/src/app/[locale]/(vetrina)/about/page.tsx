@@ -1,42 +1,37 @@
-export default function AboutPage() {
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
-      <h1 className="font-heading text-3xl font-semibold md:text-4xl">
-        Our Story
-      </h1>
+import Image from "next/image";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PHOTOS } from "@/lib/media";
 
-      <div className="mt-12 grid gap-12 md:grid-cols-2">
+export default async function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("About");
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-20">
+      <div className="grid gap-12 md:grid-cols-2 md:gap-16">
         <div>
-          <h2 className="font-heading text-2xl font-semibold">
-            A Legacy in the Heart of Friuli
-          </h2>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            Nestled among the rolling hills of the Collio wine region, Ca&apos; Del Friul
-            has been a sanctuary of Italian hospitality for over a century. What began as a
-            modest country estate has blossomed into one of Italy&apos;s most cherished resort
-            destinations — a place where every stone tells a story and every meal celebrates
-            the land.
-          </p>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            Our family has tended these grounds through five generations, preserving the
-            traditions of Friulian craftsmanship, cuisine, and warmth. Today, we welcome
-            guests from around the world to experience the simple, profound beauty of this
-            corner of Italy.
-          </p>
-          <h2 className="mt-10 font-heading text-2xl font-semibold">
-            Our Philosophy
-          </h2>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            We believe true luxury is found in authenticity — in the taste of a sun-ripened
-            tomato, the scent of hay in a summer meadow, the warmth of a handshake from a
-            local winemaker. Every experience at Ca&apos; Del Friul is designed to connect you
-            with the soul of this land.
-          </p>
+          <h1 className="font-heading text-4xl font-semibold leading-tight md:text-5xl">{t("title")}</h1>
+          <p className="mt-6 text-lg leading-relaxed text-muted-foreground">{t("lead")}</p>
+          {(["place", "farm", "time"] as const).map((k) => (
+            <section key={k} className="mt-10" aria-labelledby={`about-${k}`}>
+              <h2 id={`about-${k}`} className="font-heading text-2xl font-semibold">{t(`${k}.title`)}</h2>
+              <p className="mt-3 leading-relaxed text-muted-foreground">{t(`${k}.text`)}</p>
+            </section>
+          ))}
         </div>
-        <div className="flex items-center justify-center rounded-lg bg-secondary p-16 text-center">
-          <p className="text-sm italic text-muted-foreground">
-            [Visual placeholder — heritage imagery]
-          </p>
+        <div className="grid gap-4 self-start md:sticky md:top-24">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+            <Image src={PHOTOS.vineyard} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" priority />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
+              <Image src={PHOTOS.honey} alt="" fill className="object-cover" sizes="25vw" />
+            </div>
+            <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
+              <Image src={PHOTOS.oil} alt="" fill className="object-cover" sizes="25vw" />
+            </div>
+          </div>
         </div>
       </div>
     </div>

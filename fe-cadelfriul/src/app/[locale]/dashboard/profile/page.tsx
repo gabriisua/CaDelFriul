@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
 export default function ProfilePage() {
+  const t = useTranslations("Account");
   const { user: authUser, loading: authLoading } = useAuth();
   const [customer, setCustomer] = useState<CustomerDetails | null>(null);
   const [customerLoading, setCustomerLoading] = useState(true);
@@ -37,7 +40,7 @@ export default function ProfilePage() {
         setPhone(data.phone);
       })
       .catch(() => {
-        if (!cancelled) setError("Could not load profile data.");
+        if (!cancelled) setError(t("profileLoadError"));
       })
       .finally(() => {
         if (!cancelled) setCustomerLoading(false);
@@ -50,9 +53,9 @@ export default function ProfilePage() {
     setSaving(true);
     try {
       await updateProfile(customer!.id, { firstName, lastName, phone });
-      toast("Profile updated successfully!");
+      toast(t("profileSaved"));
     } catch {
-      toast.error("Something went wrong.");
+      toast.error(t("genericError"));
     } finally {
       setSaving(false);
     }
@@ -60,12 +63,12 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="font-heading text-2xl font-semibold">Profile</h1>
+      <h1 className="font-heading text-2xl font-semibold">{t("profileTitle")}</h1>
       <p className="mt-2 text-muted-foreground">
-        Manage your personal information and preferences.
+        {t("profileIntro")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Your information is synced from your account.
+        {t("profileNote")}
       </p>
       {error && (
         <div className="mt-4 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -74,7 +77,7 @@ export default function ProfilePage() {
       )}
       <form onSubmit={handleSave} className="mt-8 space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="firstName">First Name</Label>
+          <Label htmlFor="firstName">{t("firstName")}</Label>
           {isLoading ? (
             <Skeleton className="h-10 w-full" />
           ) : (
@@ -86,7 +89,7 @@ export default function ProfilePage() {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="lastName">Last Name</Label>
+          <Label htmlFor="lastName">{t("lastName")}</Label>
           {isLoading ? (
             <Skeleton className="h-10 w-full" />
           ) : (
@@ -98,7 +101,7 @@ export default function ProfilePage() {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("email")}</Label>
           {isLoading ? (
             <Skeleton className="h-10 w-full" />
           ) : (
@@ -111,7 +114,7 @@ export default function ProfilePage() {
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="phone">Phone</Label>
+          <Label htmlFor="phone">{t("phone")}</Label>
           {isLoading ? (
             <Skeleton className="h-10 w-full" />
           ) : (
@@ -125,7 +128,7 @@ export default function ProfilePage() {
           )}
         </div>
         <Button type="submit" variant="default" disabled={saving}>
-          {saving ? "Saving..." : "Save Changes"}
+          {saving ? t("saving") : t("save")}
         </Button>
       </form>
     </div>

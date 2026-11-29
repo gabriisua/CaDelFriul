@@ -106,6 +106,8 @@ export interface Product {
   attributes?: Record<string, string>;
   available: boolean;
   stockQuantity: number;
+  categoryId?: string;
+  categoryName?: string;
 }
 export interface OrderItemRequest {
   productId: string;
@@ -315,6 +317,8 @@ export interface Room {
   pricePerNight: number;
   amenities: string[];
   imageUrls: string[];
+  /** Ospiti massimi (campo del backend) */
+  capacity?: number;
   maxCapacity?: number;
 }
 
@@ -451,4 +455,38 @@ export async function bookBikes(body: {
 
 export async function cancelBikeRental(id: string): Promise<BikeRental> {
   return apiFetch<BikeRental>(`/api/bike-rentals/${id}/cancel`, { method: "POST" });
+}
+
+// ---------------------------------------------------------------- Registrazione e recupero password
+export async function registerCustomer(body: {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+}): Promise<void> {
+  await apiFetch<unknown>("/api/auth/customer/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Risponde sempre con successo, anche se l'email non è registrata (per non rivelare gli account). */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/password-reset/request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok && res.status >= 500) throw new AuthError(res.status, null);
+}
+
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/password-reset/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  if (!res.ok) throw new AuthError(res.status, await res.json().catch(() => null));
 }

@@ -1,120 +1,41 @@
-import { useState } from "react";
+"use client";
+
 import Image from "next/image";
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useFormatter, useTranslations } from "next-intl";
+import { ImageOff, Users } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { getRoomImageUrl, type Room } from "@/lib/api";
 
-interface RoomCardProps {
-  room: Room;
-}
-
-export default function RoomCard({ room }: RoomCardProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [imgSrc, setImgSrc] = useState(
-    room.imageUrls.length > 0 ? getRoomImageUrl(room.imageUrls[0]) : ""
-  );
-
-  const navigate = (dir: "prev" | "next") => {
-    if (room.imageUrls.length < 2) return;
-    const next =
-      dir === "next"
-        ? (currentIndex + 1) % room.imageUrls.length
-        : (currentIndex - 1 + room.imageUrls.length) % room.imageUrls.length;
-    setCurrentIndex(next);
-    setImgSrc(getRoomImageUrl(room.imageUrls[next]));
-  };
+export default function RoomCard({ room }: { room: Room }) {
+  const t = useTranslations("Room");
+  const format = useFormatter();
+  const img = room.imageUrls[0] ? getRoomImageUrl(room.imageUrls[0]) : null;
+  const guests = room.capacity ?? room.maxCapacity ?? 0;
 
   return (
-    <Card className="group overflow-hidden border-t-2 border-accent pt-0 transition-shadow hover:shadow-lg">
-      <div className="relative h-48 w-full bg-muted">
-        {room.imageUrls.length > 0 ? (
-          <>
-            <Image
-              src={imgSrc}
-              alt={room.name}
-              fill
-              unoptimized
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-              onError={() => setImgSrc("/placeholder-room.jpg")}
-            />
-            <Link
-              href={`/rooms/${room.id}`}
-              aria-label={`View ${room.name}`}
-              className="absolute inset-0 z-[5]"
-            />
-            {room.imageUrls.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigate("prev")}
-                  className="absolute left-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
-                >
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate("next")}
-                  className="absolute right-2 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
-                >
-                  <ChevronRight className="size-5" />
-                </button>
-                <div className="absolute bottom-2 left-0 right-0 z-10 flex justify-center gap-1.5">
-                  {room.imageUrls.map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`size-2 rounded-full ${
-                        idx === currentIndex
-                          ? "bg-accent"
-                          : "bg-muted-foreground/30"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-          </>
+    <Link href={`/rooms/${room.id}`} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
+        {img ? (
+          <Image src={img} alt="" fill className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gray-200 text-sm text-gray-500">
-            No image
-          </div>
+          <div className="flex h-full items-center justify-center"><ImageOff className="size-8 text-muted-foreground/40" aria-hidden /></div>
         )}
       </div>
-      <CardHeader>
-        <CardTitle className="font-heading text-xl font-semibold">
-          <Link
-            href={`/rooms/${room.id}`}
-            className="transition-colors hover:text-accent"
-          >
-            {room.name}
-          </Link>
-        </CardTitle>
-        <CardDescription className="text-sm">
-          {room.description}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p className="mb-3 text-2xl font-semibold text-accent">
-          €{room.pricePerNight.toFixed(2)} / night
+      <div className="mt-4 flex items-baseline justify-between gap-4">
+        <h2 className="font-heading text-2xl font-semibold underline-offset-4 group-hover:underline">{room.name}</h2>
+        <p className="num shrink-0 text-right">
+          <span className="font-semibold">{format.number(room.pricePerNight, { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</span>
+          <span className="text-sm text-muted-foreground"> {t("perNight")}</span>
         </p>
-        <div className="flex flex-wrap gap-2">
-          {room.amenities.map((amenity) => (
-            <span
-              key={amenity}
-              className="rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground"
-            >
-              {amenity}
-            </span>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="mt-1 text-muted-foreground">{room.description}</p>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {guests > 0 && (
+          <span className="inline-flex items-center gap-1.5"><Users className="size-4" aria-hidden />{t("guests", { count: guests })}</span>
+        )}
+        {room.amenities.slice(0, 3).map((a) => <span key={a}>· {a}</span>)}
+      </p>
+    </Link>
   );
 }
